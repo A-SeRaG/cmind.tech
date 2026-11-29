@@ -134,9 +134,12 @@ function AppContent() {
   );
 }
 
+// When built with --base /lms/ (the demo on cmind.tech), routes live under /lms.
+const ROUTER_BASE = import.meta.env.BASE_URL.startsWith('/') ? import.meta.env.BASE_URL.replace(/\/$/, '') : undefined;
+
 function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={ROUTER_BASE}>
       <AppContent />
       <Toaster />
     </BrowserRouter>

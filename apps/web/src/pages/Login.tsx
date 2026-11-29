@@ -131,7 +131,8 @@ export function Login() {
 
             {/* Demo credentials hint */}
             <div className="mt-6 p-4 bg-muted rounded-lg text-sm">
-              <p className="font-medium mb-2">Demo Credentials:</p>
+              <p className="mb-3">{t('demo.notice')}</p>
+              <p className="font-medium mb-2">{t('demo.credentials')}</p>
               <div className="space-y-1 text-muted-foreground">
                 <p><strong>Student:</strong> student@cmind.tech / student123</p>
                 <p><strong>Teacher:</strong> teacher@cmind.tech / teacher123</p>
@@ -140,6 +141,9 @@ export function Login() {
             </div>
           </CardContent>
         </Card>
+        <p className="mt-6 text-center text-sm">
+          <a className="underline underline-offset-4 hover:text-primary" href="https://cmind.tech/">{t('demo.back')}</a>
+        </p>
       </div>
     </div>
   );
