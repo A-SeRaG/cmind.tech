@@ -11,7 +11,7 @@
     "dev:api": "npm run dev -w apps/api",
     "build": "npm run build -w packages/shared && npm run build -w apps/web && npm run build -w apps/api",
     "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w apps/api && npx -w apps/web tsc -b",
-    "test": "npm run test -w packages/shared && npm run test -w apps/api",
+    "test": "npm run test -w packages/shared && npm run test -w apps/api && npm run test -w apps/web",
     "test:db": "npm run test -w supabase"
   },
   "engines": {

@@ -17,6 +17,7 @@ import { TrackDetail } from '@/pages/TrackDetail';
 import { Achievements } from '@/pages/Achievements';
 import { PointsAdmin } from '@/pages/PointsAdmin';
 import { CurriculumAdmin } from '@/pages/CurriculumAdmin';
+import { EmailBuilder } from '@/pages/EmailBuilder';
 import { useAuthStore } from '@/store/authStore';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -88,6 +89,7 @@ function AppContent() {
         <Route path="achievements" element={<Achievements />} />
         <Route path="admin/points" element={<RoleRoute allowedRoles={['admin']}><PointsAdmin /></RoleRoute>} />
         <Route path="admin/curriculum" element={<RoleRoute allowedRoles={['admin']}><CurriculumAdmin /></RoleRoute>} />
+        <Route path="admin/email" element={<RoleRoute allowedRoles={['admin']}><EmailBuilder /></RoleRoute>} />
         
         {/* Admin only routes */}
         <Route

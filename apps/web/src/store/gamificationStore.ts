@@ -6,21 +6,9 @@ import { mockTracks } from '@/data/tracks';
 import { DEFAULT_RULES } from '@/lib/gamification';
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-const ev = (id: string, studentId: string, reason: PointEvent['reason'], refId: string, points: number, createdAt: string): PointEvent =>
-  ({ id, studentId, reason, refId, points, createdAt });
 
-const seedEvents: PointEvent[] = [
-  ev('e1', '1', 'video_opened', 'pf-1', 5, '2026-09-20T10:00:00'),
-  ev('e2', '1', 'article_opened', 'pf-2', 5, '2026-09-20T10:20:00'),
-  ev('e3', '4', 'video_opened', 'pf-1', 5, '2026-09-18T09:00:00'),
-  ev('e4', '4', 'article_opened', 'pf-2', 5, '2026-09-18T09:15:00'),
-  ev('e5', '4', 'video_opened', 'pf-3', 5, '2026-09-19T09:00:00'),
-  ev('e6', '4', 'article_opened', 'pf-4', 5, '2026-09-19T09:30:00'),
-  ev('e7', '4', 'assessment_full_mark', '3', 10, '2026-09-21T11:00:00'),
-  ev('e8', '5', 'video_opened', 'rf-1', 5, '2026-09-22T10:00:00'),
-  ev('e9', '5', 'article_opened', 'rf-2', 5, '2026-09-22T10:30:00'),
-  ev('e10', '6', 'video_opened', 'ai-1', 5, '2026-09-23T12:00:00'),
-];
+// No sample students any more, so no sample points.
+const seedEvents: PointEvent[] = [];
 
 interface GamificationState {
   tracks: Track[];
@@ -107,6 +95,6 @@ export const useGamificationStore = create<GamificationState>()(
       })),
       updateMilestone: (trackId, milestone) => set(s => ({ tracks: mapTrack(s.tracks, trackId, t => ({ ...t, milestone })) })),
     }),
-    { name: 'cmind-gamification' }
+    { name: 'cmind-gamification-v2' }
   )
 );

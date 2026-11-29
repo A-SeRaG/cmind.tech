@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Newspaper,
   Users,
+  Mail,
   GraduationCap,
   School,
   Settings,
@@ -99,6 +100,12 @@ export function Sidebar() {
       label: t('navigation.users'),
       href: '/users',
       icon: Users,
+      roles: ['admin']
+    },
+    {
+      label: t('navigation.emailBuilder'),
+      href: '/admin/email',
+      icon: Mail,
       roles: ['admin']
     },
     {

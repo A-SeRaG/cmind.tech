@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { GraduationCap, Sun, Moon, Globe, Loader2 } from 'lucide-react';
 
 export function Login() {
@@ -22,23 +21,6 @@ export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('student');
-
-  // Pre-fill credentials based on selected role
-  const handleTabChange = (value: string) => {
-    setActiveTab(value);
-    setError('');
-    if (value === 'student') {
-      setEmail('student@cmind.tech');
-      setPassword('student123');
-    } else if (value === 'teacher') {
-      setEmail('teacher@cmind.tech');
-      setPassword('teacher123');
-    } else if (value === 'admin') {
-      setEmail('admin@cmind.tech');
-      setPassword('admin123');
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,60 +67,15 @@ export function Login() {
             <CardDescription>{t('auth.signIn')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-              <TabsList className="grid w-full grid-cols-3 mb-6">
-                <TabsTrigger value="student">{t('roles.student')}</TabsTrigger>
-                <TabsTrigger value="teacher">{t('roles.teacher')}</TabsTrigger>
-                <TabsTrigger value="admin">{t('roles.admin')}</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="student">
-                <LoginForm 
-                  email={email}
-                  setEmail={setEmail}
-                  password={password}
-                  setPassword={setPassword}
-                  error={error}
-                  isLoading={isLoading}
-                  onSubmit={handleSubmit}
-                />
-              </TabsContent>
-
-              <TabsContent value="teacher">
-                <LoginForm 
-                  email={email}
-                  setEmail={setEmail}
-                  password={password}
-                  setPassword={setPassword}
-                  error={error}
-                  isLoading={isLoading}
-                  onSubmit={handleSubmit}
-                />
-              </TabsContent>
-
-              <TabsContent value="admin">
-                <LoginForm 
-                  email={email}
-                  setEmail={setEmail}
-                  password={password}
-                  setPassword={setPassword}
-                  error={error}
-                  isLoading={isLoading}
-                  onSubmit={handleSubmit}
-                />
-              </TabsContent>
-            </Tabs>
-
-            {/* Demo credentials hint */}
-            <div className="mt-6 p-4 bg-muted rounded-lg text-sm">
-              <p className="mb-3">{t('demo.notice')}</p>
-              <p className="font-medium mb-2">{t('demo.credentials')}</p>
-              <div className="space-y-1 text-muted-foreground">
-                <p><strong>Student:</strong> student@cmind.tech / student123</p>
-                <p><strong>Teacher:</strong> teacher@cmind.tech / teacher123</p>
-                <p><strong>Admin:</strong> admin@cmind.tech / admin123</p>
-              </div>
-            </div>
+            <LoginForm
+              email={email}
+              setEmail={setEmail}
+              password={password}
+              setPassword={setPassword}
+              error={error}
+              isLoading={isLoading}
+              onSubmit={handleSubmit}
+            />
           </CardContent>
         </Card>
         <p className="mt-6 text-center text-sm">
@@ -175,6 +112,7 @@ function LoginForm({ email, setEmail, password, setPassword, error, isLoading, o
         <Input
           id="email"
           type="email"
+          autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="email@example.com"
@@ -187,6 +125,7 @@ function LoginForm({ email, setEmail, password, setPassword, error, isLoading, o
         <Input
           id="password"
           type="password"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
