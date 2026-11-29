@@ -128,7 +128,6 @@ function LoginForm({ email, setEmail, password, setPassword, error, isLoading, o
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="••••••••"
           required
         />
       </div>
