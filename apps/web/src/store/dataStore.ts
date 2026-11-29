@@ -74,32 +74,8 @@ const mockAssignments: Assignment[] = [
   }
 ];
 
-const mockGroups: Group[] = [
-  {
-    id: 'group1',
-    name: 'Grade 10A',
-    grade: '10',
-    schoolId: 'school1',
-    teacherId: '',
-    memberCount: 25
-  },
-  {
-    id: 'group2',
-    name: 'Grade 10B',
-    grade: '10',
-    schoolId: 'school1',
-    teacherId: '',
-    memberCount: 22
-  },
-  {
-    id: 'group3',
-    name: 'Grade 11A',
-    grade: '11',
-    schoolId: 'school1',
-    teacherId: '',
-    memberCount: 28
-  }
-];
+// Classes live in schoolStore; this list is kept in sync from there.
+const mockGroups: Group[] = [];
 
 const mockNews: NewsItem[] = [
   {

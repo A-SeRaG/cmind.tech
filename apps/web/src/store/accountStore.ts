@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { User, UserRole } from '@/types';
 import { useDataStore } from '@/store/dataStore';
 import { hashPassword, newSalt, safeEqual, PBKDF2_ITERATIONS } from '@/lib/password';
+import { CMIND_HQ } from '@/lib/permissions';
 
 /** A login account. Only the salted hash of the password is kept. */
 export interface Account extends User {
@@ -16,6 +17,9 @@ export interface AccountInput {
   name: string;
   email: string;
   role: Exclude<UserRole, 'admin'>;
+  /** School the account belongs to. Required for school admins, teachers and students. */
+  schoolId: string;
+  /** Class (for students). */
   groupId?: string;
   password: string;
 }
@@ -26,7 +30,7 @@ const HR_ADMIN: Account = {
   name: 'CMind HR',
   email: 'hr@cmind.tech',
   role: 'admin',
-  schoolId: 'cmind',
+  schoolId: CMIND_HQ,
   salt: 'b8c7c9b7bf50c0df5821fc5deb6b5324',
   passwordHash: 'a1b66b89f03199369068ff71deb97da5f2970b054412f5a700aac78c17dbc4d0',
   iterations: 210_000,
@@ -40,10 +44,22 @@ export const toPublicUser = (a: Account): User => ({
   id: a.id, name: a.name, email: a.email, role: a.role, schoolId: a.schoolId, avatar: a.avatar, groupId: a.groupId,
 });
 
+async function makeAccount({ name, email, role, schoolId, groupId, password }: AccountInput): Promise<Account> {
+  const salt = newSalt();
+  return {
+    id: uid(), name: name.trim(), email: normalizeEmail(email), role, schoolId,
+    groupId: role === 'student' ? groupId || undefined : undefined,
+    avatar: avatarFor(name), salt, passwordHash: await hashPassword(password, salt),
+    iterations: PBKDF2_ITERATIONS, createdAt: new Date().toISOString(),
+  };
+}
+
 interface AccountState {
   accounts: Account[];
   verify: (email: string, password: string) => Promise<User | null>;
   addAccount: (input: AccountInput) => Promise<User>;
+  /** Many accounts at once (CSV import). Hashing runs one after another to keep the page responsive. */
+  addMany: (inputs: AccountInput[]) => Promise<User[]>;
   updateAccount: (id: string, patch: Partial<Omit<AccountInput, 'password'>> & { password?: string }) => Promise<void>;
   removeAccount: (id: string) => void;
   emailTaken: (email: string, exceptId?: string) => boolean;
@@ -61,16 +77,17 @@ export const useAccountStore = create<AccountState>()(
         return acc && safeEqual(hash, acc.passwordHash) ? toPublicUser(acc) : null;
       },
 
-      addAccount: async ({ name, email, role, groupId, password }) => {
-        const salt = newSalt();
-        const account: Account = {
-          id: uid(), name: name.trim(), email: normalizeEmail(email), role,
-          schoolId: 'cmind', groupId: role === 'student' ? groupId || undefined : undefined,
-          avatar: avatarFor(name), salt, passwordHash: await hashPassword(password, salt),
-          iterations: PBKDF2_ITERATIONS, createdAt: new Date().toISOString(),
-        };
+      addAccount: async (input) => {
+        const account = await makeAccount(input);
         set(s => ({ accounts: [...s.accounts, account] }));
         return toPublicUser(account);
+      },
+
+      addMany: async (inputs) => {
+        const made: Account[] = [];
+        for (const input of inputs) made.push(await makeAccount(input));
+        set(s => ({ accounts: [...s.accounts, ...made] }));
+        return made.map(toPublicUser);
       },
 
       updateAccount: async (id, { password, ...patch }) => {
@@ -87,6 +104,7 @@ export const useAccountStore = create<AccountState>()(
             if (patch.email !== undefined) next.email = normalizeEmail(patch.email);
             // The admin's role can never be changed from the panel.
             if (patch.role !== undefined && a.role !== 'admin') next.role = patch.role;
+            if (patch.schoolId !== undefined && a.role !== 'admin') { next.schoolId = patch.schoolId; if (patch.groupId === undefined) next.groupId = undefined; }
             if (patch.groupId !== undefined) next.groupId = next.role === 'student' ? patch.groupId || undefined : undefined;
             if (next.role !== 'student') next.groupId = undefined;
             return next;

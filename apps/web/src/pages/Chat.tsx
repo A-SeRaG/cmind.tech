@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { visibleClassIds } from '@/store/schoolStore';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/authStore';
 import { useDataStore } from '@/store/dataStore';
@@ -21,7 +22,8 @@ export function Chat() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const userGroup = groups.find(g => g.id === user?.groupId);
-  const availableGroups = user?.role === 'teacher' ? groups : 
+  const taught = visibleClassIds(user);
+  const availableGroups = user?.role === 'teacher' ? groups.filter(g => taught !== 'all' && taught.has(g.id)) :
     userGroup ? [userGroup] : [];
 
   const currentGroup = availableGroups.find(g => g.id === selectedGroupId) || availableGroups[0];

@@ -19,6 +19,10 @@ import { PointsAdmin } from '@/pages/PointsAdmin';
 import { CurriculumAdmin } from '@/pages/CurriculumAdmin';
 import { EmailBuilder } from '@/pages/EmailBuilder';
 import { useAuthStore } from '@/store/authStore';
+import type { UserRole } from '@/types';
+import '@/store/schoolStore'; // starts class/account syncing
+import { Schools } from '@/pages/Schools';
+import { SchoolDetail } from '@/pages/SchoolDetail';
 import { Toaster } from '@/components/ui/sonner';
 
 // Protected Route component
@@ -38,7 +42,7 @@ function RoleRoute({
   allowedRoles 
 }: { 
   children: React.ReactNode; 
-  allowedRoles: ('student' | 'teacher' | 'admin')[];
+  allowedRoles: UserRole[];
 }) {
   const { isAuthenticated, user } = useAuthStore();
   
@@ -103,22 +107,13 @@ function AppContent() {
         <Route
           path="groups"
           element={
-            <RoleRoute allowedRoles={['teacher', 'admin']}>
+            <RoleRoute allowedRoles={['teacher', 'school_admin', 'admin']}>
               <Groups />
             </RoleRoute>
           }
         />
-        <Route
-          path="schools"
-          element={
-            <RoleRoute allowedRoles={['admin']}>
-              <div className="p-8 text-center text-muted-foreground">
-                <h2 className="text-2xl font-bold mb-4">Schools Management</h2>
-                <p>This feature is coming soon.</p>
-              </div>
-            </RoleRoute>
-          }
-        />
+        <Route path="schools" element={<RoleRoute allowedRoles={['admin', 'school_admin']}><Schools /></RoleRoute>} />
+        <Route path="schools/:schoolId" element={<RoleRoute allowedRoles={['admin', 'school_admin']}><SchoolDetail /></RoleRoute>} />
         <Route
           path="notifications"
           element={

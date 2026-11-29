@@ -20,7 +20,7 @@ export function Achievements() {
   const ar = language === 'ar';
 
   const board = users
-    .filter(u => u.role === 'student')
+    .filter(u => u.role === 'student' && (user?.role === 'admin' || u.schoolId === user?.schoolId))
     .map(u => ({ u, pts: totalPoints(events, u.id), badges: earnedBadgeIds(u.id, tracks, events, submissions).length }))
     .sort((a, b) => b.pts - a.pts);
 

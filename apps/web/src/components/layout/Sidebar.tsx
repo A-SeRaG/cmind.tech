@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useLanguageStore } from '@/store/languageStore';
+import type { UserRole } from '@/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -30,7 +31,7 @@ interface NavItem {
   label: string;
   href: string;
   icon: React.ElementType;
-  roles: ('student' | 'teacher' | 'admin')[];
+  roles: UserRole[];
 }
 
 export function Sidebar() {
@@ -41,18 +42,19 @@ export function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
 
+  const ALL: UserRole[] = ['student', 'teacher', 'school_admin', 'admin'];
   const navItems: NavItem[] = [
     {
       label: t('navigation.dashboard'),
       href: '/dashboard',
       icon: LayoutDashboard,
-      roles: ['student', 'teacher', 'admin']
+      roles: ALL
     },
     {
       label: t('navigation.assignments'),
       href: '/assignments',
       icon: BookOpen,
-      roles: ['student', 'teacher', 'admin']
+      roles: ['student', 'teacher', 'school_admin', 'admin']
     },
     {
       label: t('navigation.submissions'),
@@ -64,13 +66,13 @@ export function Sidebar() {
       label: t('navigation.tracks'),
       href: '/tracks',
       icon: Layers,
-      roles: ['student', 'teacher', 'admin']
+      roles: ALL
     },
     {
       label: t('navigation.achievements'),
       href: '/achievements',
       icon: Trophy,
-      roles: ['student', 'teacher', 'admin']
+      roles: ALL
     },
     {
       label: t('navigation.curriculum'),
@@ -94,7 +96,7 @@ export function Sidebar() {
       label: t('navigation.news'),
       href: '/news',
       icon: Newspaper,
-      roles: ['student', 'teacher', 'admin']
+      roles: ALL
     },
     {
       label: t('navigation.users'),
@@ -112,31 +114,31 @@ export function Sidebar() {
       label: t('navigation.groups'),
       href: '/groups',
       icon: GraduationCap,
-      roles: ['teacher', 'admin']
+      roles: ['teacher', 'school_admin', 'admin']
     },
     {
-      label: t('navigation.schools'),
+      label: user?.role === 'school_admin' ? t('navigation.mySchool') : t('navigation.schools'),
       href: '/schools',
       icon: School,
-      roles: ['admin']
+      roles: ['admin', 'school_admin']
     },
     {
       label: t('navigation.notifications'),
       href: '/notifications',
       icon: Bell,
-      roles: ['student', 'teacher', 'admin']
+      roles: ALL
     },
     {
       label: t('navigation.profile'),
       href: '/profile',
       icon: UserCircle,
-      roles: ['student', 'teacher', 'admin']
+      roles: ALL
     },
     {
       label: t('navigation.settings'),
       href: '/settings',
       icon: Settings,
-      roles: ['student', 'teacher', 'admin']
+      roles: ALL
     }
   ];
 
