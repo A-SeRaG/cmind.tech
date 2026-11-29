@@ -263,5 +263,10 @@
     "videoUrl": "Video URL (optional)",
     "linkedAssessment": "Linked assessment",
     "selectAssessment": "Select an assessment"
+  },
+  "demo": {
+    "notice": "This is a demo with sample data. Nothing you do here is saved to a server.",
+    "credentials": "Demo accounts:",
+    "back": "Back to cmind.tech"
   }
 }

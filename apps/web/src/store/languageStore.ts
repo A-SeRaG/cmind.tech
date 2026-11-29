@@ -11,6 +11,11 @@ interface LanguageState {
   toggleLanguage: () => void;
 }
 
+// A link from the Arabic site opens the demo in Arabic: /lms/?lang=ar
+const urlLang = (() => {
+  try { const l = new URLSearchParams(window.location.search).get('lang'); return l === 'ar' || l === 'en' ? l : null; } catch { return null; }
+})();
+
 export const useLanguageStore = create<LanguageState>()(
   persist(
     (set, get) => ({
@@ -34,8 +39,11 @@ export const useLanguageStore = create<LanguageState>()(
       name: 'cmind-language-storage',
       onRehydrateStorage: () => (state) => {
         if (state) {
+          if (urlLang && urlLang !== state.language) { state.setLanguage(urlLang); return; }
           i18n.changeLanguage(state.language);
           applyDirection(state.isRTL);
+        } else if (urlLang) {
+          useLanguageStore.getState().setLanguage(urlLang);
         }
       }
     }
@@ -46,4 +54,5 @@ function applyDirection(isRTL: boolean) {
   const root = window.document.documentElement;
   root.dir = isRTL ? 'rtl' : 'ltr';
   root.setAttribute('dir', isRTL ? 'rtl' : 'ltr');
+  root.lang = isRTL ? 'ar' : 'en';
 }
