@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { User } from '@/types';
+import { useAccountStore } from '@/store/accountStore';
 
 interface AuthState {
   user: User | null;
@@ -11,38 +12,6 @@ interface AuthState {
   setUser: (user: User | null) => void;
 }
 
-// Mock users for demo
-const mockUsers: Record<string, User & { password: string }> = {
-  'student@cmind.tech': {
-    id: '1',
-    name: 'Ahmed Serag',
-    email: 'student@cmind.tech',
-    password: 'student123',
-    role: 'student',
-    schoolId: 'school1',
-    groupId: 'group1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Ahmed'
-  },
-  'teacher@cmind.tech': {
-    id: '2',
-    name: 'Ms. Saber Mohammed',
-    email: 'teacher@cmind.tech',
-    password: 'teacher123',
-    role: 'teacher',
-    schoolId: 'school1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Saber'
-  },
-  'admin@cmind.tech': {
-    id: '3',
-    name: 'Mr. Administrator',
-    email: 'admin@cmind.tech',
-    password: 'admin123',
-    role: 'admin',
-    schoolId: 'school1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Admin'
-  }
-};
-
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -52,36 +21,34 @@ export const useAuthStore = create<AuthState>()(
 
       login: async (email: string, password: string) => {
         set({ isLoading: true });
-        
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
-        const mockUser = mockUsers[email.toLowerCase()];
-        
-        if (mockUser && mockUser.password === password) {
-          const { password: _, ...userWithoutPassword } = mockUser;
-          set({ 
-            user: userWithoutPassword, 
-            isAuthenticated: true,
-            isLoading: false 
-          });
-          return true;
-        }
-        
-        set({ isLoading: false });
-        return false;
+        const user = await useAccountStore.getState().verify(email, password);
+        set(user ? { user, isAuthenticated: true, isLoading: false } : { isLoading: false });
+        return !!user;
       },
 
-      logout: () => {
-        set({ user: null, isAuthenticated: false });
-      },
+      logout: () => set({ user: null, isAuthenticated: false }),
 
-      setUser: (user) => {
-        set({ user, isAuthenticated: !!user });
-      }
+      setUser: (user) => set({ user, isAuthenticated: !!user }),
     }),
-    {
-      name: 'cmind-auth-storage'
-    }
+    // v2: sessions from the old demo accounts are dropped.
+    { name: 'cmind-auth-v2', partialize: (s) => ({ user: s.user, isAuthenticated: s.isAuthenticated }) }
   )
 );
+
+// If an account is removed or edited, end or refresh that session.
+useAccountStore.subscribe(({ accounts }) => {
+  const { user } = useAuthStore.getState();
+  if (!user) return;
+  const acc = accounts.find(a => a.id === user.id);
+  if (!acc) useAuthStore.setState({ user: null, isAuthenticated: false });
+  else if (acc.name !== user.name || acc.email !== user.email || acc.role !== user.role || acc.groupId !== user.groupId) {
+    useAuthStore.setState({ user: { ...user, name: acc.name, email: acc.email, role: acc.role, groupId: acc.groupId, avatar: acc.avatar } });
+  }
+});
+// A saved session for an account that no longer exists is not valid.
+{
+  const { user } = useAuthStore.getState();
+  if (user && !useAccountStore.getState().accounts.some(a => a.id === user.id)) {
+    useAuthStore.setState({ user: null, isAuthenticated: false });
+  }
+}

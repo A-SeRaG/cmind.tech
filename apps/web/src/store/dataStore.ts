@@ -33,7 +33,7 @@ interface DataState {
 // Mock data
 const trackAssessment = (id: string, title: string, due: string): Assignment => ({
   id, title, description: 'Track assessment. A full mark before the deadline earns bonus points.',
-  groupId: 'group1', teacherId: '2', dueDate: due, type: 'mcq', createdAt: '2026-09-15T10:00:00', questionCount: 10
+  groupId: 'group1', teacherId: '', dueDate: due, type: 'mcq', createdAt: '2026-09-15T10:00:00', questionCount: 10
 });
 
 const mockAssignments: Assignment[] = [
@@ -46,7 +46,7 @@ const mockAssignments: Assignment[] = [
     title: 'Mathematics Quiz - Algebra',
     description: 'Test your knowledge of algebraic equations and expressions.',
     groupId: 'group1',
-    teacherId: '2',
+    teacherId: '',
     dueDate: '2026-04-20T23:59:00',
     type: 'mcq',
     createdAt: '2026-04-10T10:00:00',
@@ -57,7 +57,7 @@ const mockAssignments: Assignment[] = [
     title: 'Science Project - Ecosystems',
     description: 'Submit a PDF report on local ecosystems.',
     groupId: 'group1',
-    teacherId: '2',
+    teacherId: '',
     dueDate: '2026-04-25T23:59:00',
     type: 'upload',
     createdAt: '2026-04-12T14:00:00'
@@ -67,7 +67,7 @@ const mockAssignments: Assignment[] = [
     title: 'History Essay - Ancient Civilizations',
     description: 'Write an essay about ancient Egyptian civilization.',
     groupId: 'group1',
-    teacherId: '2',
+    teacherId: '',
     dueDate: '2026-04-30T23:59:00',
     type: 'upload',
     createdAt: '2026-04-13T09:00:00'
@@ -80,7 +80,7 @@ const mockGroups: Group[] = [
     name: 'Grade 10A',
     grade: '10',
     schoolId: 'school1',
-    teacherId: '2',
+    teacherId: '',
     memberCount: 25
   },
   {
@@ -88,7 +88,7 @@ const mockGroups: Group[] = [
     name: 'Grade 10B',
     grade: '10',
     schoolId: 'school1',
-    teacherId: '2',
+    teacherId: '',
     memberCount: 22
   },
   {
@@ -96,7 +96,7 @@ const mockGroups: Group[] = [
     name: 'Grade 11A',
     grade: '11',
     schoolId: 'school1',
-    teacherId: '2',
+    teacherId: '',
     memberCount: 28
   }
 ];
@@ -131,93 +131,12 @@ const mockNews: NewsItem[] = [
   }
 ];
 
-const mockMessages: ChatMessage[] = [
-  {
-    id: '1',
-    groupId: 'group1',
-    senderId: '2',
-    senderName: 'Ms. Saber Mohammed',
-    senderRole: 'teacher',
-    message: 'Hello everyone! Don\'t forget about the math quiz tomorrow.',
-    sentAt: '2026-04-13T09:00:00'
-  },
-  {
-    id: '2',
-    groupId: 'group1',
-    senderId: '1',
-    senderName: 'Ahmed Serag ',
-    senderRole: 'student',
-    message: 'Thank you for the reminder, Ms. Saber!',
-    sentAt: '2026-04-13T09:15:00'
-  },
-  {
-    id: '3',
-    groupId: 'group1',
-    senderId: '2',
-    senderName: 'Ms. Saber Mohammed',
-    senderRole: 'teacher',
-    message: 'You\'re welcome! Good luck with your preparation.',
-    sentAt: '2026-04-13T09:20:00'
-  }
-];
+const mockMessages: ChatMessage[] = [];
 
-const mockSubmissions: Submission[] = [
-  {
-    id: '1',
-    assignmentId: '1',
-    studentId: '1',
-    studentName: 'Ahmed Serag ',
-    submittedAt: '2026-04-19T15:30:00',
-    score: 85,
-    status: 'graded'
-  },
-  {
-    id: '2',
-    assignmentId: '2',
-    studentId: '1',
-    studentName: 'Ahmed Serag ',
-    submittedAt: '2026-04-24T10:00:00',
-    status: 'pending'
-  },
-  { id: '3', assignmentId: 'a-scratch', studentId: '4', studentName: 'Youssef Hany', submittedAt: '2026-09-21T10:45:00', score: 100, status: 'graded' },
-  { id: '4', assignmentId: 'a-scratch', studentId: '5', studentName: 'Nour Ibrahim', submittedAt: '2026-09-22T12:00:00', score: 90, status: 'graded' }
-];
+const mockSubmissions: Submission[] = [];
 
-const student = (id: string, name: string, email: string): User => ({
-  id, name, email, role: 'student', schoolId: 'school1', groupId: 'group1',
-  avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`
-});
-
-const mockUsers: User[] = [
-  student('4', 'Youssef Hany', 'youssef@cmind.tech'),
-  student('5', 'Nour Ibrahim', 'nour@cmind.tech'),
-  student('6', 'Karim Mostafa', 'karim@cmind.tech'),
-  {
-    id: '1',
-    name: 'Ahmed Serag',
-    email: 'student@cmind.tech',
-    role: 'student',
-    schoolId: 'school1',
-    groupId: 'group1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Ahmed'
-  },
-  {
-    id: '2',
-    name: 'Ms. Saber Mohammed',
-    email: 'teacher@cmind.tech',
-    role: 'teacher',
-    schoolId: 'school1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Saber'
-  },
-  {
-    id: '3',
-    name: 'Mr. Administrator',
-    email: 'admin@cmind.tech',
-    role: 'admin',
-    schoolId: 'school1',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Admin'
-  }
-];
+// Accounts live in accountStore; this list is kept in sync from there.
+const mockUsers: User[] = [];
 
 export const useDataStore = create<DataState>()((set, get) => ({
   assignments: mockAssignments,
