@@ -60,10 +60,10 @@ export function Schools() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 stagger">
           {list.map(s => (
             <Link key={s.id} to={`/schools/${s.id}`} className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Card className="h-full transition-colors group-hover:border-primary/60">
+              <Card className="h-full lift group-hover:border-primary/60">
                 <CardContent className="p-5 space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">

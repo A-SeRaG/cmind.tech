@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 
 /**
  * Teacher pay. Set by CMind admins only; a teacher sees their own.
- * Monthly pay = base + (sessions in the month × rate per session).
+ * Monthly pay = days worked in the month × rate per day.
  */
 import type { Pay } from './payCalc';
 export type { Pay } from './payCalc';
@@ -22,7 +22,7 @@ export const usePayStore = create<PayState>()(
       setPay: (teacherId, pay) => set(s => ({ pay: { ...s.pay, [teacherId]: pay } })),
       removePay: (teacherId) => set(s => { const next = { ...s.pay }; delete next[teacherId]; return { pay: next }; }),
     }),
-    { name: 'cmind-pay-v1' }
+    { name: 'cmind-pay-v2' } // v2: rate per day (v1 fixed/per-session amounts are not carried over)
   )
 );
 

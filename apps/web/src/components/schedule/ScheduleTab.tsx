@@ -7,6 +7,7 @@ import { useLanguageStore } from '@/store/languageStore';
 import { useGradeLabel, sortByGrade } from '@/lib/schoolLabels';
 import { minutesOf } from '@/lib/schedule';
 import { WeekGrid } from './WeekGrid';
+import { PlacementBoard } from './PlacementBoard';
 import { SessionForm, ScheduleSettingsForm, type SessionDraft } from './SessionForm';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export function ScheduleTab({ schoolId, canEdit }: { schoolId: string; canEdit: 
   const [teacherId, setTeacherId] = useState(teachers[0]?.id ?? '');
   const [editing, setEditing] = useState<{ session: Session | null; day?: Day } | null>(null);
   const [settings, setSettings] = useState(false);
+  const [layout, setLayout] = useState<'board' | 'list'>('board');
 
   if (!cls.length) return <Card><CardContent className="py-10 text-center text-muted-foreground">{t('sched.needClasses')}</CardContent></Card>;
 
@@ -93,11 +95,25 @@ export function ScheduleTab({ schoolId, canEdit }: { schoolId: string; canEdit: 
               </NativeSelect>
             </div>
           )}
+          {view === 'class' && (
+            <div role="group" aria-label={t('board.layout')} className="inline-flex rounded-lg border p-0.5 h-10 self-end">
+              {(['board', 'list'] as const).map(k => (
+                <button key={k} type="button" aria-pressed={layout === k} onClick={() => setLayout(k)}
+                  className={`px-3 rounded-md text-sm transition-colors duration-150 ${layout === k ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>
+                  {t(`board.${k}`)}
+                </button>
+              ))}
+            </div>
+          )}
           <p className="text-sm text-muted-foreground sm:ms-auto" role="status">
             {t('sched.summary', { count: shown.length, hours })}
           </p>
         </div>
 
+        {view === 'class' && layout === 'board' ? (
+          <PlacementBoard schoolId={schoolId} classId={classId} canEdit={canEdit}
+            onEdit={s => setEditing({ session: s })} />
+        ) : (
         <WeekGrid
           sessions={shown}
           days={[...new Set([...days, ...shown.map(s => s.day)])].sort() as Day[]}
@@ -106,6 +122,7 @@ export function ScheduleTab({ schoolId, canEdit }: { schoolId: string; canEdit: 
           onAdd={canEdit ? d => setEditing({ session: null, day: d }) : undefined}
           onEdit={canEdit ? s => (s.schoolId === schoolId ? setEditing({ session: s }) : toast.info(t('sched.otherSchool'))) : undefined}
         />
+        )}
 
         {teaching.some(p => p.schoolId === schoolId) && (
           <div className="rounded-lg border p-4">

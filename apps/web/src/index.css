@@ -38,6 +38,8 @@
     --chart-4: 320.2 73.5% 44.3%;
     --chart-5: 43.8 99.2% 48.2%;
     --radius: 0.625rem;
+    --fin-in: 189.9 100.0% 32.0%;
+    --fin-out: 25.4 90.4% 41.0%;
   }
 
   .dark {
@@ -74,6 +76,8 @@
     --chart-3: 198.1 23.6% 55.9%;
     --chart-4: 320.2 73.5% 44.3%;
     --chart-5: 43.8 99.2% 48.2%;
+    --fin-in: 185.6 76.9% 40.8%;
+    --fin-out: 26.4 74.6% 52.2%;
   }
 }
 
@@ -84,4 +88,31 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+/* ── Motion ──
+   One language everywhere: a single ease-out curve, 140–220 ms, only transform and opacity.
+   Pages fade in once, small groups stagger (max 4 steps), new items pop in, pressed buttons dip.
+   Nothing loops, nothing moves while you read, and all of it switches off with reduced motion. */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --dur-ui: 180ms; }
+
+@keyframes cm-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes cm-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+
+.page-enter { animation: cm-enter 220ms var(--ease-out) both; }
+.stagger > * { animation: cm-enter 220ms var(--ease-out) both; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(n + 4) { animation-delay: 120ms; }
+.pop { animation: cm-pop 160ms var(--ease-out) both; }
+
+.lift { transition: transform var(--dur-ui) var(--ease-out), border-color var(--dur-ui) var(--ease-out), background-color var(--dur-ui) var(--ease-out); }
+@media (hover: hover) { .lift:hover, .group:hover > .lift { transform: translateY(-2px); } }
+
+/* Dialogs, menus and toasts already animate via tailwindcss-animate; progress bars glide. */
+[data-slot="progress-indicator"] { transition: transform 300ms var(--ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .stagger > *, .pop { animation: none; }
+  .lift, .lift:hover, .group:hover > .lift { transform: none; transition: none; }
+  [data-slot="progress-indicator"] { transition: none; }
 }

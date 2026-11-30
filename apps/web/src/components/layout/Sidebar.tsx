@@ -16,6 +16,7 @@ import {
   Newspaper,
   Users,
   Mail,
+  Landmark,
   CalendarDays,
   ListTodo,
   GraduationCap,
@@ -116,6 +117,12 @@ export function Sidebar() {
       label: t('navigation.users'),
       href: '/users',
       icon: Users,
+      roles: ['admin']
+    },
+    {
+      label: t('navigation.finance'),
+      href: '/admin/finance',
+      icon: Landmark,
       roles: ['admin']
     },
     {

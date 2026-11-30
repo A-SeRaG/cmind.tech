@@ -7,7 +7,7 @@ import { useSchoolStore, type Day } from '@/store/schoolStore';
 import { usePayStore, monthlyPay } from '@/store/payStore';
 import { useTaskStore, taskStudents } from '@/store/taskStore';
 import { useLanguageStore } from '@/store/languageStore';
-import { byTime, minutesOf, sessionsInMonth, toMin } from '@/lib/schedule';
+import { byTime, minutesOf, workDaysInMonth, toMin } from '@/lib/schedule';
 import { useDayName, useMoney, useSessionText } from '@/lib/scheduleLabels';
 import { todayIso } from '@/lib/tasks';
 import { WeekGrid } from '@/components/schedule/WeekGrid';
@@ -38,7 +38,7 @@ export function TeacherHome() {
 
   const [offset, setOffset] = useState(0); // months from now
   const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  const salary = monthlyPay(pay, sessionsInMonth(sessions, month.getFullYear(), month.getMonth()));
+  const salary = monthlyPay(pay, workDaysInMonth(sessions, month.getFullYear(), month.getMonth()));
   const monthName = new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' }).format(month);
 
   const open = tasks.filter(x => x.teacherId === user.id && x.due >= todayIso()).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 4);
@@ -112,14 +112,11 @@ export function TeacherHome() {
             {!pay ? <p className="text-sm text-muted-foreground">{t('teacher.payNotSet')}</p> : (
               <div className="space-y-3">
                 <p className="text-3xl font-bold tabular-nums">{money(salary.total)}</p>
-                <dl className="text-sm space-y-1">
-                  {salary.base > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('teacher.fixed')}</dt><dd className="tabular-nums">{money(salary.base)}</dd></div>}
-                  {salary.perSession > 0 && (
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">{t('teacher.sessionsTimesRate', { count: salary.sessionCount, rate: money(salary.perSession) })}</dt>
-                      <dd className="tabular-nums">{money(salary.sessionsPart)}</dd>
-                    </div>
-                  )}
+                <dl className="text-sm">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">{t('teacher.daysTimesRate', { count: salary.workDays, rate: money(salary.perDay) })}</dt>
+                    <dd className="tabular-nums">{money(salary.total)}</dd>
+                  </div>
                 </dl>
                 <p className="text-xs text-muted-foreground">{t('teacher.payNote')}</p>
               </div>

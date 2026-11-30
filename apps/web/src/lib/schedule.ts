@@ -41,4 +41,10 @@ export function sessionsInMonth(sessions: Session[], year: number, month: number
   return sessions.reduce((n, s) => n + counts[s.day], 0);
 }
 
+/** Dates in a month on which these sessions fall (a teacher's working days), counting each date once. */
+export function workDaysInMonth(sessions: Pick<Session, 'day'>[], year: number, month: number) {
+  const counts = weekdayCounts(year, month);
+  return [...new Set(sessions.map(s => s.day))].reduce<number>((n, d) => n + counts[d], 0);
+}
+
 export const byTime = (a: Pick<Session, 'start'>, b: Pick<Session, 'start'>) => toMin(a.start) - toMin(b.start);

@@ -45,7 +45,7 @@ export function WeekGrid({ sessions, days, show, onAdd, onEdit, today }: {
                   {s.room && <span className="block text-xs text-muted-foreground">{t('school.room')} {s.room}</span>}
                 </>
               );
-              const cls = 'w-full rounded-lg border bg-card px-2.5 py-2 text-start border-s-4';
+              const cls = 'pop w-full rounded-lg border bg-card px-2.5 py-2 text-start border-s-4';
               return onEdit ? (
                 <button key={s.id} type="button" onClick={() => onEdit(s)} style={{ borderInlineStartColor: x.color }}
                   className={`${cls} hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
