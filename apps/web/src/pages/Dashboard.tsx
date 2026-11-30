@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/authStore';
 import { useDataStore } from '@/store/dataStore';
+import { useAccountStore } from '@/store/accountStore';
+import { useSchoolStore, visibleClassIds } from '@/store/schoolStore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -29,9 +31,12 @@ export function Dashboard() {
   const role = user?.role;
 
   // Filter data based on role
-  const myAssignments = role === 'student' 
+  const visible = visibleClassIds(user);
+  const myAssignments = role === 'student'
     ? assignments.filter(a => a.groupId === user?.groupId)
-    : assignments;
+    : assignments.filter(a => visible === 'all' || visible.has(a.groupId));
+  const schoolAccounts = useAccountStore(s => s.accounts).filter(a => a.schoolId === user?.schoolId);
+  const schoolClassCount = useSchoolStore(s => s.classes).filter(c => c.schoolId === user?.schoolId).length;
 
   const mySubmissions = role === 'student'
     ? submissions.filter(s => s.studentId === user?.id)
@@ -64,30 +69,31 @@ export function Dashboard() {
               title={t('stats.totalStudents')}
               value={stats.totalStudents || 0}
               icon={Users}
-              trend="+5%"
-              trendUp={true}
             />
             <StatCard
               title={t('stats.totalTeachers')}
               value={stats.totalTeachers || 0}
               icon={GraduationCap}
-              trend="+2%"
-              trendUp={true}
             />
             <StatCard
               title={t('stats.totalGroups')}
               value={stats.totalGroups || 0}
               icon={BookOpen}
-              trend="0%"
-              trendUp={true}
             />
             <StatCard
               title={t('stats.totalAssignments')}
               value={stats.totalAssignments || 0}
               icon={FileText}
-              trend="+12%"
-              trendUp={true}
             />
+          </>
+        )}
+
+        {role === 'school_admin' && (
+          <>
+            <StatCard title={t('stats.totalStudents')} value={schoolAccounts.filter(a => a.role === 'student').length} icon={Users} />
+            <StatCard title={t('stats.totalTeachers')} value={schoolAccounts.filter(a => a.role === 'teacher').length} icon={GraduationCap} />
+            <StatCard title={t('school.tabs.classes')} value={schoolClassCount} icon={BookOpen} />
+            <StatCard title={t('stats.totalAssignments')} value={myAssignments.length} icon={FileText} />
           </>
         )}
 
@@ -113,8 +119,6 @@ export function Dashboard() {
               title={t('stats.averageScore')}
               value="78%"
               icon={TrendingUp}
-              trend="+5%"
-              trendUp={true}
             />
           </>
         )}
@@ -141,8 +145,6 @@ export function Dashboard() {
               title={t('stats.averageScore')}
               value="85%"
               icon={TrendingUp}
-              trend="+3%"
-              trendUp={true}
             />
           </>
         )}

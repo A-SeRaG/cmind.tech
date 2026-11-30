@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { visibleClassIds } from '@/store/schoolStore';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/authStore';
 import { useDataStore } from '@/store/dataStore';
@@ -39,7 +40,8 @@ export function Submissions() {
     if (isStudent) {
       return s.studentId === user?.id && matchesSearch;
     }
-    return matchesSearch;
+    const visible = visibleClassIds(user);
+    return matchesSearch && (visible === 'all' || (!!student?.groupId && visible.has(student.groupId)));
   });
 
   const pendingSubmissions = filteredSubmissions.filter(s => s.status === 'pending');

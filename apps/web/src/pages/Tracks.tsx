@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useSchoolStore, plannedTrackIds } from '@/store/schoolStore';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useDataStore } from '@/store/dataStore';
@@ -18,6 +19,8 @@ export function Tracks() {
   const submissions = useDataStore(s => s.submissions);
   const { tracks, events } = useGamificationStore();
   const isStudent = user?.role === 'student';
+  useSchoolStore(s => s.teaching); // re-render when the plan changes
+  const planned = isStudent ? plannedTrackIds(user?.groupId) : null;
 
   return (
     <div className="space-y-6">
@@ -34,7 +37,7 @@ export function Tracks() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {tracks.map(track => {
+        {tracks.filter(track => !planned || planned.has(track.id)).map(track => {
           const p = isStudent && user ? trackProgress(track, user.id, events, submissions) : null;
           return (
             <Card key={track.id} className="flex flex-col">

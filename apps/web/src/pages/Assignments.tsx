@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { visibleClassIds } from '@/store/schoolStore';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/store/authStore';
 import { useDataStore } from '@/store/dataStore';
@@ -33,7 +34,8 @@ export function Assignments() {
     if (role === 'student') {
       return a.groupId === user?.groupId && matchesSearch;
     }
-    return matchesSearch;
+    const visible = visibleClassIds(user);
+    return matchesSearch && (visible === 'all' || visible.has(a.groupId));
   });
 
   const activeAssignments = filteredAssignments.filter(a => new Date(a.dueDate) > new Date());
@@ -255,7 +257,9 @@ interface CreateAssignmentFormProps {
 function CreateAssignmentForm({ onSubmit, onCancel }: CreateAssignmentFormProps) {
   const { t } = useTranslation();
   const { user } = useAuthStore();
-  const groups = useDataStore(s => s.groups);
+  const allGroups = useDataStore(s => s.groups);
+  const visible = visibleClassIds(user);
+  const groups = allGroups.filter(g => visible === 'all' || visible.has(g.id));
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');

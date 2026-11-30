@@ -1,5 +1,6 @@
 // User roles
-export type UserRole = 'student' | 'teacher' | 'admin';
+// admin = CMind HQ (all schools). school_admin = principal or coordinator of one school.
+export type UserRole = 'student' | 'teacher' | 'school_admin' | 'admin';
 
 // User type
 export interface User {

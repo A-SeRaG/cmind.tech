@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useDataStore } from '@/store/dataStore';
 import { useAccountStore, type Account } from '@/store/accountStore';
 import { useAuthStore } from '@/store/authStore';
-import { generatePassword, PASSWORD_MIN } from '@/lib/password';
+import { useSchoolStore } from '@/store/schoolStore';
+import { CMIND_HQ } from '@/lib/permissions';
+import { AccountForm } from '@/components/accounts/AccountForm';
+import { IssuedLoginDialog, type Issued } from '@/components/accounts/IssuedLogin';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -19,21 +21,15 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Plus, Search, Mail, User, Trash2, Edit, Shield, GraduationCap, Users as UsersIcon, KeyRound, Copy, Send } from 'lucide-react';
+import { Plus, Search, Mail, User, Trash2, Edit, Shield, GraduationCap, Users as UsersIcon, Building2 } from 'lucide-react';
 import type { UserRole } from '@/types';
 
-type ManagedRole = Exclude<UserRole, 'admin'>;
-const NO_GROUP = 'none';
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 const initials = (name: string) => name.split(/\s+/).map(n => n[0]).join('').toUpperCase().slice(0, 2);
 
-/** Details of an account just created or given a new password, shown once so the admin can pass them on. */
-interface Issued { name: string; email: string; role: ManagedRole; password: string }
 
 export function Users() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { groups } = useDataStore();
   const accounts = useAccountStore(s => s.accounts);
   const removeAccount = useAccountStore(s => s.removeAccount);
@@ -43,25 +39,25 @@ export function Users() {
   const [filterRole, setFilterRole] = useState<UserRole | 'all'>('all');
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
-  const [issued, setIssued] = useState<Issued | null>(null);
+  const [issued, setIssued] = useState<Issued[] | null>(null);
+  const [filterSchool, setFilterSchool] = useState('all');
+  const schools = useSchoolStore(s => s.schools);
+  const schoolName = (id: string) => id === CMIND_HQ ? 'CMind' : schools.find(x => x.id === id)?.name ?? '-';
 
   const filtered = useMemo(() => accounts.filter(u => {
     const q = query.trim().toLowerCase();
     const matches = !q || u.name.toLowerCase().includes(q) || u.email.includes(q);
-    return matches && (filterRole === 'all' || u.role === filterRole);
-  }), [accounts, query, filterRole]);
+    return matches && (filterRole === 'all' || u.role === filterRole) && (filterSchool === 'all' || u.schoolId === filterSchool);
+  }), [accounts, query, filterRole, filterSchool]);
 
   const count = (r: UserRole) => accounts.filter(u => u.role === r).length;
 
   const roleBadge = (role: UserRole) => {
-    const icon = role === 'admin' ? <Shield className="w-4 h-4" /> : role === 'teacher' ? <GraduationCap className="w-4 h-4" /> : <User className="w-4 h-4" />;
-    const variant = role === 'admin' ? 'destructive' : role === 'teacher' ? 'default' : 'secondary';
+    const icon = role === 'admin' ? <Shield className="w-4 h-4" /> : role === 'school_admin' ? <Building2 className="w-4 h-4" /> : role === 'teacher' ? <GraduationCap className="w-4 h-4" /> : <User className="w-4 h-4" />;
+    const variant = role === 'admin' ? 'destructive' : role === 'school_admin' ? 'outline' : role === 'teacher' ? 'default' : 'secondary';
     return <Badge variant={variant} className="flex items-center gap-1 w-fit">{icon}{t(`roles.${role}`)}</Badge>;
   };
 
-  const sendWelcome = (d: Issued) => {
-    navigate('/admin/email', { state: { welcome: d } });
-  };
 
   return (
     <div className="space-y-6">
@@ -87,9 +83,14 @@ export function Users() {
             <SelectItem value="all">{t('accounts.allRoles')}</SelectItem>
             <SelectItem value="student">{t('roles.student')}</SelectItem>
             <SelectItem value="teacher">{t('roles.teacher')}</SelectItem>
+            <SelectItem value="school_admin">{t('roles.school_admin')}</SelectItem>
             <SelectItem value="admin">{t('roles.admin')}</SelectItem>
           </SelectContent>
         </Select>
+        <NativeSelect className="sm:w-[220px]" value={filterSchool} onChange={e => setFilterSchool(e.target.value)} aria-label={t('school.school')}>
+          <option value="all">{t('school.allSchools')}</option>
+          {schools.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </NativeSelect>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -122,7 +123,8 @@ export function Users() {
                 <TableHead>{t('users.name')}</TableHead>
                 <TableHead>{t('users.email')}</TableHead>
                 <TableHead>{t('users.role')}</TableHead>
-                <TableHead>{t('users.group')}</TableHead>
+                <TableHead>{t('school.school')}</TableHead>
+                <TableHead>{t('school.class')}</TableHead>
                 <TableHead className="text-end">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -142,6 +144,7 @@ export function Users() {
                     <div className="flex items-center gap-2"><Mail className="w-4 h-4 text-muted-foreground" /><span dir="ltr">{u.email}</span></div>
                   </TableCell>
                   <TableCell>{roleBadge(u.role)}</TableCell>
+                  <TableCell>{schoolName(u.schoolId)}</TableCell>
                   <TableCell>{u.groupId ? groups.find(g => g.id === u.groupId)?.name ?? '-' : '-'}</TableCell>
                   <TableCell className="text-end">
                     <div className="flex items-center justify-end gap-1">
@@ -159,7 +162,7 @@ export function Users() {
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                     {accounts.length <= 1 ? t('accounts.empty') : t('users.noUsers')}
                   </TableCell>
                 </TableRow>
@@ -174,7 +177,8 @@ export function Users() {
           {editing !== null && (
             <AccountForm
               account={editing === 'new' ? null : editing}
-              onDone={(d) => { setEditing(null); if (d) setIssued(d); }}
+              roles={['school_admin', 'teacher', 'student']}
+              onDone={(d) => { setEditing(null); if (d) setIssued([d]); }}
               onCancel={() => setEditing(null)}
             />
           )}
@@ -199,149 +203,7 @@ export function Users() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={issued !== null} onOpenChange={open => !open && setIssued(null)}>
-        <DialogContent className="max-w-md">
-          {issued && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{t('accounts.readyTitle')}</DialogTitle>
-                <DialogDescription>{t('accounts.readyText')}</DialogDescription>
-              </DialogHeader>
-              <div className="rounded-lg border bg-muted/40 p-4 space-y-2 text-sm" dir="ltr">
-                <div><span className="text-muted-foreground">{t('common.email')}: </span><strong>{issued.email}</strong></div>
-                <div><span className="text-muted-foreground">{t('common.password')}: </span><strong className="font-mono">{issued.password}</strong></div>
-              </div>
-              <DialogFooter className="gap-2 sm:gap-2">
-                <Button variant="outline" onClick={() => {
-                  navigator.clipboard.writeText(`${issued.email}\n${issued.password}`).then(
-                    () => toast.success(t('accounts.copied')), () => toast.error(t('accounts.copyBlocked')));
-                }}>
-                  <Copy className="w-4 h-4 me-2" />{t('accounts.copyLogin')}
-                </Button>
-                <Button onClick={() => { const d = issued; setIssued(null); sendWelcome(d); }}>
-                  <Send className="w-4 h-4 me-2" />{t('accounts.writeEmail')}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <IssuedLoginDialog issued={issued} onClose={() => setIssued(null)} />
     </div>
-  );
-}
-
-function AccountForm({ account, onDone, onCancel }: {
-  account: Account | null;
-  onDone: (issued: Issued | null) => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation();
-  const { groups } = useDataStore();
-  const { addAccount, updateAccount, emailTaken } = useAccountStore();
-  const isAdmin = account?.role === 'admin';
-
-  const [name, setName] = useState(account?.name ?? '');
-  const [email, setEmail] = useState(account?.email ?? '');
-  const [role, setRole] = useState<ManagedRole>(account && account.role !== 'admin' ? account.role : 'student');
-  const [groupId, setGroupId] = useState(account?.groupId ?? NO_GROUP);
-  const [password, setPassword] = useState(account ? '' : generatePassword());
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = t('accounts.errName');
-    if (!EMAIL_RE.test(email.trim())) errs.email = t('accounts.errEmail');
-    else if (emailTaken(email, account?.id)) errs.email = t('accounts.errTaken');
-    if (!account && password.length < PASSWORD_MIN) errs.password = t('accounts.errPassword', { n: PASSWORD_MIN });
-    if (account && password && password.length < PASSWORD_MIN) errs.password = t('accounts.errPassword', { n: PASSWORD_MIN });
-    setErrors(errs);
-    if (Object.keys(errs).length) {
-      document.getElementById(`acc-${Object.keys(errs)[0]}`)?.focus();
-      return;
-    }
-    setSaving(true);
-    try {
-      const g = role === 'student' && groupId !== NO_GROUP ? groupId : undefined;
-      if (account) {
-        await updateAccount(account.id, { name, email, ...(isAdmin ? {} : { role, groupId: g ?? '' }), ...(password ? { password } : {}) });
-        toast.success(t('accounts.saved'));
-        onDone(password && !isAdmin ? { name, email: email.trim().toLowerCase(), role, password } : null);
-      } else {
-        await addAccount({ name, email, role, groupId: g, password });
-        toast.success(t('accounts.created', { name: name.trim() }));
-        onDone({ name: name.trim(), email: email.trim().toLowerCase(), role, password });
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const fieldError = (k: string) => errors[k] && <p id={`acc-${k}-err`} role="alert" className="text-sm text-red-600">{errors[k]}</p>;
-
-  return (
-    <form onSubmit={submit} noValidate>
-      <DialogHeader>
-        <DialogTitle>{account ? t('accounts.editTitle') : t('accounts.add')}</DialogTitle>
-        <DialogDescription>{account ? t('accounts.editText') : t('accounts.addText')}</DialogDescription>
-      </DialogHeader>
-      <div className="space-y-4 py-4">
-        <div className="space-y-2">
-          <Label htmlFor="acc-name">{t('users.name')}</Label>
-          <Input id="acc-name" value={name} onChange={e => setName(e.target.value)} autoComplete="off"
-            aria-invalid={!!errors.name} aria-describedby={errors.name ? 'acc-name-err' : undefined} />
-          {fieldError('name')}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="acc-email">{t('common.email')}</Label>
-          <Input id="acc-email" type="email" dir="ltr" value={email} onChange={e => setEmail(e.target.value)} autoComplete="off"
-            aria-invalid={!!errors.email} aria-describedby={errors.email ? 'acc-email-err' : undefined} />
-          {fieldError('email')}
-        </div>
-        {!isAdmin && (
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="acc-role">{t('users.role')}</Label>
-              <Select value={role} onValueChange={v => setRole(v as ManagedRole)}>
-                <SelectTrigger id="acc-role"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="student">{t('roles.student')}</SelectItem>
-                  <SelectItem value="teacher">{t('roles.teacher')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {role === 'student' && (
-              <div className="space-y-2">
-                <Label htmlFor="acc-group">{t('users.group')}</Label>
-                <Select value={groupId} onValueChange={setGroupId}>
-                  <SelectTrigger id="acc-group"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_GROUP}>{t('accounts.noGroup')}</SelectItem>
-                    {groups.map(g => <SelectItem key={g.id} value={g.id}>{g.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-          </div>
-        )}
-        <div className="space-y-2">
-          <Label htmlFor="acc-password">{account ? t('accounts.newPassword') : t('accounts.tempPassword')}</Label>
-          <div className="flex gap-2">
-            <Input id="acc-password" dir="ltr" className="font-mono" value={password} onChange={e => setPassword(e.target.value)}
-              autoComplete="new-password" placeholder={account ? t('accounts.keepPassword') : ''}
-              aria-invalid={!!errors.password} aria-describedby={errors.password ? 'acc-password-err' : undefined} />
-            <Button type="button" variant="outline" onClick={() => setPassword(generatePassword())}>
-              <KeyRound className="w-4 h-4 me-2" />{t('accounts.generate')}
-            </Button>
-          </div>
-          {fieldError('password')}
-        </div>
-      </div>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" disabled={saving}>{account ? t('common.save') : t('common.create')}</Button>
-      </DialogFooter>
-    </form>
   );
 }
