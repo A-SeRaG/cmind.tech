@@ -6,6 +6,7 @@ import { useSchoolStore, visibleClassIds } from '@/store/schoolStore';
 import { useTaskStore } from '@/store/taskStore';
 import { todayIso } from '@/lib/tasks';
 import { TeacherHome } from '@/components/dashboard/TeacherHome';
+import { AdminFinance } from '@/components/dashboard/AdminFinance';
 import { StudentHome } from '@/components/dashboard/StudentHome';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -74,7 +75,7 @@ export function Dashboard() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 stagger">
         {role === 'admin' && (
           <>
             <StatCard
@@ -150,6 +151,7 @@ export function Dashboard() {
         )}
       </div>
 
+      {role === 'admin' && <AdminFinance />}
       {role === 'teacher' && <TeacherHome />}
       {role === 'student' && <StudentHome />}
 

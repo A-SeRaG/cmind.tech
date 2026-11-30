@@ -16,7 +16,7 @@ import { SchoolForm } from '@/components/schools/SchoolForm';
 import { ScheduleTab } from '@/components/schedule/ScheduleTab';
 import { PayForm } from '@/components/accounts/PayForm';
 import { usePayStore, monthlyPay } from '@/store/payStore';
-import { sessionsInMonth } from '@/lib/schedule';
+import { workDaysInMonth } from '@/lib/schedule';
 import { useMoney } from '@/lib/scheduleLabels';
 import { AccountForm, type ManagedRole } from '@/components/accounts/AccountForm';
 import { IssuedLoginDialog, type Issued } from '@/components/accounts/IssuedLogin';
@@ -500,7 +500,7 @@ function PeopleTab({ schoolId, role, canEdit, confirm }: { schoolId: string; rol
   const allSessions = useSchoolStore(s => s.sessions);
   const money = useMoney();
   const now = new Date();
-  const payOf = (id: string) => monthlyPay(pay[id], sessionsInMonth(allSessions.filter(x => x.teacherId === id), now.getFullYear(), now.getMonth()));
+  const payOf = (id: string) => monthlyPay(pay[id], workDaysInMonth(allSessions.filter(x => x.teacherId === id), now.getFullYear(), now.getMonth()));
 
   const schoolClasses = sortByGrade(classes.filter(c => c.schoolId === schoolId));
   const label = (id?: string) => { const c = classes.find(x => x.id === id); return c ? `${gradeLabel(c.grade)} ${c.section}` : null; };

@@ -3,9 +3,10 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { useThemeStore } from '@/store/themeStore';
 import { useLanguageStore } from '@/store/languageStore';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 
 export function MainLayout() {
+  const location = useLocation();
   const { resolvedTheme } = useThemeStore();
   const { isRTL } = useLanguageStore();
 
@@ -23,7 +24,8 @@ export function MainLayout() {
         <div className="flex flex-col flex-1 overflow-hidden">
           <Header />
           <main className="flex-1 overflow-auto p-4 md:p-6">
-            <div className="mx-auto max-w-7xl">
+            {/* Re-keyed per page so each page fades in once; nothing animates while you work in it. */}
+            <div key={location.pathname} className="mx-auto max-w-7xl page-enter">
               <Outlet />
             </div>
           </main>

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findClashes, sessionsInMonth, weekdayCounts, toMin, isTime } from './schedule.ts';
+import { findClashes, sessionsInMonth, workDaysInMonth, weekdayCounts, toMin, isTime } from './schedule.ts';
 import { monthlyPay } from '../store/payCalc.ts';
 import type { Session } from '../store/schoolStore.ts';
 
@@ -46,12 +46,15 @@ describe('monthly sessions and pay', () => {
     const c = weekdayCounts(2026, 10);
     assert.equal(c[0], 5); assert.equal(c[1], 5); assert.equal(c[2], 4); assert.equal(c[6], 4);
   });
-  it('turns a weekly timetable into a monthly count and pay', () => {
+  it('turns a weekly timetable into a monthly count', () => {
     const week = [s({ day: 0 }), s({ day: 0, start: '09:00', end: '09:45' }), s({ day: 2 })];
-    const n = sessionsInMonth(week, 2026, 10); // 2×5 Sundays + 1×4 Tuesdays
-    assert.equal(n, 14);
-    const pay = monthlyPay({ base: 3000, perSession: 150, currency: 'EGP' }, n);
-    assert.equal(pay.total, 3000 + 14 * 150);
-    assert.equal(monthlyPay(undefined, 10).total, 0);
+    assert.equal(sessionsInMonth(week, 2026, 10), 14); // 2×5 Sundays + 1×4 Tuesdays
+  });
+  it('pays per working day, counting a day with two sessions once', () => {
+    const week = [s({ day: 0 }), s({ day: 0, start: '09:00', end: '09:45' }), s({ day: 2 })];
+    const days = workDaysInMonth(week, 2026, 10); // 5 Sundays + 4 Tuesdays
+    assert.equal(days, 9);
+    assert.equal(monthlyPay({ perDay: 400, currency: 'EGP' }, days).total, 3600);
+    assert.equal(monthlyPay(undefined, 9).total, 0);
   });
 });
