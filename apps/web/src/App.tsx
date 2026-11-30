@@ -21,6 +21,9 @@ import { EmailBuilder } from '@/pages/EmailBuilder';
 import { useAuthStore } from '@/store/authStore';
 import type { UserRole } from '@/types';
 import '@/store/schoolStore'; // starts class/account syncing
+import '@/store/integrity'; // removes pay and tasks of deleted accounts
+import { MySchedule } from '@/pages/MySchedule';
+import { Tasks } from '@/pages/Tasks';
 import { Schools } from '@/pages/Schools';
 import { SchoolDetail } from '@/pages/SchoolDetail';
 import { Toaster } from '@/components/ui/sonner';
@@ -112,6 +115,8 @@ function AppContent() {
             </RoleRoute>
           }
         />
+        <Route path="schedule" element={<RoleRoute allowedRoles={['teacher', 'student']}><MySchedule /></RoleRoute>} />
+        <Route path="tasks" element={<RoleRoute allowedRoles={['teacher', 'student']}><Tasks /></RoleRoute>} />
         <Route path="schools" element={<RoleRoute allowedRoles={['admin', 'school_admin']}><Schools /></RoleRoute>} />
         <Route path="schools/:schoolId" element={<RoleRoute allowedRoles={['admin', 'school_admin']}><SchoolDetail /></RoleRoute>} />
         <Route

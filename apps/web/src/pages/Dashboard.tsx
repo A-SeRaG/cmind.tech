@@ -3,6 +3,10 @@ import { useAuthStore } from '@/store/authStore';
 import { useDataStore } from '@/store/dataStore';
 import { useAccountStore } from '@/store/accountStore';
 import { useSchoolStore, visibleClassIds } from '@/store/schoolStore';
+import { useTaskStore } from '@/store/taskStore';
+import { todayIso } from '@/lib/tasks';
+import { TeacherHome } from '@/components/dashboard/TeacherHome';
+import { StudentHome } from '@/components/dashboard/StudentHome';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,7 +29,7 @@ import { format } from 'date-fns';
 export function Dashboard() {
   const { t } = useTranslation();
   const { user } = useAuthStore();
-  const { assignments, news, submissions, groups, getStats } = useDataStore();
+  const { assignments, news, submissions, getStats } = useDataStore();
 
   const stats = getStats();
   const role = user?.role;
@@ -37,6 +41,14 @@ export function Dashboard() {
     : assignments.filter(a => visible === 'all' || visible.has(a.groupId));
   const schoolAccounts = useAccountStore(s => s.accounts).filter(a => a.schoolId === user?.schoolId);
   const schoolClassCount = useSchoolStore(s => s.classes).filter(c => c.schoolId === user?.schoolId).length;
+  const mySessionCount = useSchoolStore(s => s.sessions).filter(x => x.teacherId === user?.id).length;
+  const myOpenTasks = useTaskStore(s => s.tasks).filter(x => x.teacherId === user?.id && x.due >= todayIso()).length;
+  const users = useDataStore(s => s.users);
+  const myPending = submissions.filter(s => {
+    if (s.status !== 'pending') return false;
+    const st = users.find(u => u.id === s.studentId);
+    return visible === 'all' || (!!st?.groupId && visible.has(st.groupId));
+  }).length;
 
   const mySubmissions = role === 'student'
     ? submissions.filter(s => s.studentId === user?.id)
@@ -99,26 +111,14 @@ export function Dashboard() {
 
         {role === 'teacher' && (
           <>
-            <StatCard
-              title={t('stats.totalGroups')}
-              value={groups.length}
-              icon={BookOpen}
-            />
-            <StatCard
-              title={t('stats.totalAssignments')}
-              value={assignments.length}
-              icon={FileText}
-            />
+            <StatCard title={t('teacher.myClasses')} value={visible === 'all' ? 0 : visible.size} icon={BookOpen} />
+            <StatCard title={t('teacher.sessionsWeek')} value={mySessionCount} icon={Clock} />
+            <StatCard title={t('teacher.openTasks')} value={myOpenTasks} icon={FileText} />
             <StatCard
               title={t('stats.pendingSubmissions')}
-              value={submissions.filter(s => s.status === 'pending').length}
-              icon={Clock}
-              alert={submissions.filter(s => s.status === 'pending').length > 0}
-            />
-            <StatCard
-              title={t('stats.averageScore')}
-              value="78%"
+              value={myPending}
               icon={TrendingUp}
+              alert={myPending > 0}
             />
           </>
         )}
@@ -149,6 +149,9 @@ export function Dashboard() {
           </>
         )}
       </div>
+
+      {role === 'teacher' && <TeacherHome />}
+      {role === 'student' && <StudentHome />}
 
       {/* Main Content Grid */}
       <div className="grid gap-6 lg:grid-cols-2">

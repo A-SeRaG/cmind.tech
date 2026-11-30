@@ -32,6 +32,8 @@ export interface School {
   academicYear: string;          // e.g. "2026/2027"
   grades: Grade[];               // grades offered
   active: boolean;
+  workDays?: Day[];              // school week, 0 = Sunday. Missing on older data: see schoolDays()
+  bell?: BellPeriod[];           // default period times. Missing on older data: see schoolBell()
   createdAt: string;
 }
 
@@ -64,6 +66,33 @@ export interface Teaching {
   periodsPerWeek: number;
 }
 
+/** 0 = Sunday … 6 = Saturday (Date.getDay()). */
+export type Day = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const ALL_DAYS: Day[] = [0, 1, 2, 3, 4, 5, 6];
+export interface BellPeriod { start: string; end: string } // "08:00"
+
+/** One lesson in the weekly timetable. Times are local "HH:MM". */
+export interface Session {
+  id: string;
+  schoolId: string;
+  classId: string;
+  subjectId: string;
+  teacherId: string;             // '' = needs a teacher
+  day: Day;
+  start: string;
+  end: string;
+  room: string;
+}
+
+export const DEFAULT_WORK_DAYS: Day[] = [0, 1, 2, 3, 4]; // Sunday to Thursday, the Egyptian school week
+export const DEFAULT_BELL: BellPeriod[] = [
+  { start: '08:00', end: '08:45' }, { start: '08:50', end: '09:35' }, { start: '09:40', end: '10:25' },
+  { start: '10:45', end: '11:30' }, { start: '11:35', end: '12:20' }, { start: '12:25', end: '13:10' },
+  { start: '13:15', end: '14:00' },
+];
+export const schoolDays = (s?: Pick<School, 'workDays'>) => (s?.workDays?.length ? [...s.workDays].sort() as Day[] : DEFAULT_WORK_DAYS);
+export const schoolBell = (s?: Pick<School, 'bell'>) => (s?.bell?.length ? s.bell : DEFAULT_BELL);
+
 export const SUBJECT_COLORS = ['#0a7381', '#00b8c8', '#7c3aed', '#c41e8c', '#ea580c', '#16a34a', '#2563eb', '#ca8a04'];
 
 const uid = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -75,6 +104,11 @@ interface SchoolState {
   classes: SchoolClass[];
   subjects: Subject[];
   teaching: Teaching[];
+  sessions: Session[];
+
+  addSession: (s: Omit<Session, 'id'>) => Session;
+  updateSession: (id: string, patch: Partial<Omit<Session, 'id' | 'schoolId'>>) => void;
+  removeSession: (id: string) => void;
 
   addSchool: (s: Omit<School, 'id' | 'createdAt'>) => School;
   updateSchool: (id: string, patch: Partial<Omit<School, 'id' | 'createdAt'>>) => void;
@@ -101,6 +135,15 @@ export const useSchoolStore = create<SchoolState>()(
       classes: [],
       subjects: [],
       teaching: [],
+      sessions: [],
+
+      addSession: (data) => {
+        const x: Session = { ...data, id: uid('ses') };
+        set(s => ({ sessions: [...s.sessions, x] }));
+        return x;
+      },
+      updateSession: (id, patch) => set(s => ({ sessions: s.sessions.map(x => (x.id === id ? { ...x, ...patch } : x)) })),
+      removeSession: (id) => set(s => ({ sessions: s.sessions.filter(x => x.id !== id) })),
 
       addSchool: (data) => {
         const school: School = { ...data, id: uid('sch'), createdAt: new Date().toISOString() };
@@ -115,6 +158,7 @@ export const useSchoolStore = create<SchoolState>()(
           classes: s.classes.filter(x => x.schoolId !== id),
           subjects: s.subjects.filter(x => x.schoolId !== id),
           teaching: s.teaching.filter(x => x.schoolId !== id),
+          sessions: s.sessions.filter(x => x.schoolId !== id),
         }));
         return true;
       },
@@ -126,7 +170,11 @@ export const useSchoolStore = create<SchoolState>()(
       },
       updateClass: (id, patch) => set(s => ({ classes: s.classes.map(x => (x.id === id ? { ...x, ...patch } : x)) })),
       removeClass: (id) => {
-        set(s => ({ classes: s.classes.filter(x => x.id !== id), teaching: s.teaching.filter(x => x.classId !== id) }));
+        set(s => ({
+          classes: s.classes.filter(x => x.id !== id),
+          teaching: s.teaching.filter(x => x.classId !== id),
+          sessions: s.sessions.filter(x => x.classId !== id),
+        }));
         // Students of a removed class stay in the school, without a class.
         const acc = useAccountStore.getState();
         acc.accounts.filter(a => a.groupId === id).forEach(a => { void acc.updateAccount(a.id, { groupId: '' }); });
@@ -138,7 +186,11 @@ export const useSchoolStore = create<SchoolState>()(
         return sub;
       },
       updateSubject: (id, patch) => set(s => ({ subjects: s.subjects.map(x => (x.id === id ? { ...x, ...patch } : x)) })),
-      removeSubject: (id) => set(s => ({ subjects: s.subjects.filter(x => x.id !== id), teaching: s.teaching.filter(x => x.subjectId !== id) })),
+      removeSubject: (id) => set(s => ({
+        subjects: s.subjects.filter(x => x.id !== id),
+        teaching: s.teaching.filter(x => x.subjectId !== id),
+        sessions: s.sessions.filter(x => x.subjectId !== id),
+      })),
 
       setTeaching: (data) => {
         const existing = get().teaching.find(x => x.classId === data.classId && x.subjectId === data.subjectId);
@@ -150,7 +202,11 @@ export const useSchoolStore = create<SchoolState>()(
       },
       removeTeaching: (id) => set(s => ({ teaching: s.teaching.filter(x => x.id !== id) })),
     }),
-    { name: 'cmind-schools-v1' }
+    {
+      name: 'cmind-schools-v1',
+      // Older saved data has no sessions list.
+      merge: (persisted, current) => ({ ...current, ...(persisted as object), sessions: (persisted as Partial<SchoolState>)?.sessions ?? [] }),
+    }
   )
 );
 
@@ -159,14 +215,16 @@ export const useSchoolStore = create<SchoolState>()(
 // to another school is taken off this school's classes.
 function cleanTeacherLinks(accounts: Account[]) {
   const teacherSchool = new Map(accounts.filter(a => a.role === 'teacher').map(a => [a.id, a.schoolId]));
-  const { classes, teaching } = useSchoolStore.getState();
+  const { classes, teaching, sessions } = useSchoolStore.getState();
   const okTeacher = (id: string, schoolId: string) => !id || teacherSchool.get(id) === schoolId;
   const badClass = classes.some(c => !okTeacher(c.homeroomTeacherId, c.schoolId));
   const badTeach = teaching.some(t => !okTeacher(t.teacherId, t.schoolId));
-  if (!badClass && !badTeach) return;
+  const badSession = sessions.some(x => !okTeacher(x.teacherId, x.schoolId));
+  if (!badClass && !badTeach && !badSession) return;
   useSchoolStore.setState({
     classes: classes.map(c => (okTeacher(c.homeroomTeacherId, c.schoolId) ? c : { ...c, homeroomTeacherId: '' })),
     teaching: teaching.map(t => (okTeacher(t.teacherId, t.schoolId) ? t : { ...t, teacherId: '' })),
+    sessions: sessions.map(x => (okTeacher(x.teacherId, x.schoolId) ? x : { ...x, teacherId: '' })),
   });
 }
 
@@ -203,6 +261,7 @@ export function visibleClassIds(user: { id: string; role: string; schoolId: stri
     return new Set([
       ...classes.filter(c => c.homeroomTeacherId === user.id).map(c => c.id),
       ...teaching.filter(t => t.teacherId === user.id).map(t => t.classId),
+      ...useSchoolStore.getState().sessions.filter(x => x.teacherId === user.id).map(x => x.classId),
     ]);
   }
   return new Set(user.groupId ? [user.groupId] : []);

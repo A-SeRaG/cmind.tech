@@ -16,6 +16,8 @@ import {
   Newspaper,
   Users,
   Mail,
+  CalendarDays,
+  ListTodo,
   GraduationCap,
   School,
   Settings,
@@ -49,6 +51,18 @@ export function Sidebar() {
       href: '/dashboard',
       icon: LayoutDashboard,
       roles: ALL
+    },
+    {
+      label: t('navigation.schedule'),
+      href: '/schedule',
+      icon: CalendarDays,
+      roles: ['teacher', 'student']
+    },
+    {
+      label: t('navigation.tasks'),
+      href: '/tasks',
+      icon: ListTodo,
+      roles: ['teacher', 'student']
     },
     {
       label: t('navigation.assignments'),
