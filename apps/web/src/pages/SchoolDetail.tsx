@@ -13,6 +13,11 @@ import { can, canInSchool, ROLE_ORDER, ROLE_PERMISSIONS, ROLE_SCOPE, ALL_PERMISS
 import { generatePassword } from '@/lib/password';
 import { useGradeLabel, sortByGrade } from '@/lib/schoolLabels';
 import { SchoolForm } from '@/components/schools/SchoolForm';
+import { ScheduleTab } from '@/components/schedule/ScheduleTab';
+import { PayForm } from '@/components/accounts/PayForm';
+import { usePayStore, monthlyPay } from '@/store/payStore';
+import { sessionsInMonth } from '@/lib/schedule';
+import { useMoney } from '@/lib/scheduleLabels';
 import { AccountForm, type ManagedRole } from '@/components/accounts/AccountForm';
 import { IssuedLoginDialog, type Issued } from '@/components/accounts/IssuedLogin';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -67,7 +72,7 @@ export function SchoolDetail() {
   const navigate = useNavigate();
   const { isRTL } = useLanguageStore();
   const user = useAuthStore(s => s.user);
-  const { schools, classes, subjects, teaching, updateSchool, removeSchool } = useSchoolStore();
+  const { schools, classes, subjects, teaching, sessions, updateSchool, removeSchool } = useSchoolStore();
   const accounts = useAccountStore(s => s.accounts);
   const [editing, setEditing] = useState(false);
   const [confirmDialog, confirm] = useConfirm();
@@ -93,6 +98,7 @@ export function SchoolDetail() {
     { done: people('teacher').length > 0, label: t('school.setup.teachers'), tab: 'teachers' },
     { done: people('student').length > 0, label: t('school.setup.students'), tab: 'students' },
     { done: myTeaching.some(x => x.teacherId), label: t('school.setup.plan'), tab: 'curriculum' },
+    { done: sessions.some(x => x.schoolId === school.id), label: t('school.setup.schedule'), tab: 'schedule' },
   ];
   return (
     <div className="space-y-6">
@@ -138,6 +144,7 @@ export function SchoolDetail() {
           <TabsTrigger value="teachers">{t('school.tabs.teachers')} ({people('teacher').length})</TabsTrigger>
           <TabsTrigger value="students">{t('school.tabs.students')} ({people('student').length})</TabsTrigger>
           <TabsTrigger value="curriculum">{t('school.tabs.curriculum')}</TabsTrigger>
+          <TabsTrigger value="schedule">{t('sched.title')}</TabsTrigger>
           {may('school.staff') && <TabsTrigger value="staff">{t('school.tabs.staff')} ({people('school_admin').length})</TabsTrigger>}
           <TabsTrigger value="roles">{t('school.tabs.roles')}</TabsTrigger>
         </TabsList>
@@ -182,6 +189,7 @@ export function SchoolDetail() {
         <TabsContent value="teachers" className="mt-6"><PeopleTab schoolId={school.id} role="teacher" canEdit={may('school.teachers')} confirm={confirm} /></TabsContent>
         <TabsContent value="students" className="mt-6"><PeopleTab schoolId={school.id} role="student" canEdit={may('school.students')} confirm={confirm} /></TabsContent>
         <TabsContent value="curriculum" className="mt-6"><CurriculumTab schoolId={school.id} canEdit={may('school.curriculum')} /></TabsContent>
+        <TabsContent value="schedule" className="mt-6"><ScheduleTab schoolId={school.id} canEdit={may('schedule.manage')} /></TabsContent>
         {may('school.staff') && <TabsContent value="staff" className="mt-6"><PeopleTab schoolId={school.id} role="school_admin" canEdit confirm={confirm} /></TabsContent>}
         <TabsContent value="roles" className="mt-6"><RolesTab /></TabsContent>
       </Tabs>
@@ -485,6 +493,14 @@ function PeopleTab({ schoolId, role, canEdit, confirm }: { schoolId: string; rol
   const [issued, setIssued] = useState<Issued[] | null>(null);
   const [classFilter, setClassFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [paying, setPaying] = useState<Account | null>(null);
+  const me = useAuthStore(s => s.user);
+  const showPay = role === 'teacher' && can(me, 'payroll.manage');
+  const pay = usePayStore(s => s.pay);
+  const allSessions = useSchoolStore(s => s.sessions);
+  const money = useMoney();
+  const now = new Date();
+  const payOf = (id: string) => monthlyPay(pay[id], sessionsInMonth(allSessions.filter(x => x.teacherId === id), now.getFullYear(), now.getMonth()));
 
   const schoolClasses = sortByGrade(classes.filter(c => c.schoolId === schoolId));
   const label = (id?: string) => { const c = classes.find(x => x.id === id); return c ? `${gradeLabel(c.grade)} ${c.section}` : null; };
@@ -531,6 +547,7 @@ function PeopleTab({ schoolId, role, canEdit, confirm }: { schoolId: string; rol
               <TableHead>{t('users.name')}</TableHead><TableHead>{t('common.email')}</TableHead>
               {role === 'student' && <TableHead>{t('school.class')}</TableHead>}
               {role === 'teacher' && <><TableHead>{t('school.tabs.subjects')}</TableHead><TableHead>{t('school.load')}</TableHead></>}
+              {showPay && <TableHead>{t('pay.thisMonth')}</TableHead>}
               {canEdit && <TableHead className="text-end">{t('common.actions')}</TableHead>}
             </TableRow></TableHeader>
             <TableBody>
@@ -556,6 +573,14 @@ function PeopleTab({ schoolId, role, canEdit, confirm }: { schoolId: string; rol
                         <TableCell><div className="flex flex-wrap gap-1">{info.subj.length ? info.subj.map(s => <Badge key={s} variant="secondary">{s}</Badge>) : <span className="text-muted-foreground">-</span>}</div></TableCell>
                         <TableCell className="text-sm whitespace-nowrap">{t('school.loadText', { classes: info.classes, periods: info.periods })}</TableCell>
                       </>
+                    )}
+                    {showPay && (
+                      <TableCell>
+                        <button type="button" className="text-sm font-medium underline-offset-4 hover:underline text-start" onClick={() => setPaying(a)}
+                          aria-label={`${t('pay.edit')}: ${a.name}`}>
+                          {pay[a.id] ? money(payOf(a.id).total) : <span className="text-muted-foreground">{t('pay.notSet')}</span>}
+                        </button>
+                      </TableCell>
                     )}
                     {canEdit && (
                       <TableCell className="text-end whitespace-nowrap">
@@ -591,6 +616,13 @@ function PeopleTab({ schoolId, role, canEdit, confirm }: { schoolId: string; rol
         </Dialog>
       )}
       <IssuedLoginDialog issued={issued} onClose={() => setIssued(null)} />
+      {showPay && (
+        <Dialog open={!!paying} onOpenChange={o => !o && setPaying(null)}>
+          <DialogContent className="max-w-lg">
+            {paying && <PayForm teacherId={paying.id} name={paying.name} onDone={() => { setPaying(null); }} />}
+          </DialogContent>
+        </Dialog>
+      )}
     </Card>
   );
 }

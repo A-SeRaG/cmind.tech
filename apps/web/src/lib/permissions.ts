@@ -20,23 +20,27 @@ export type Permission =
   | 'news.publish'
   | 'assignments.create' | 'assignments.grade'
   | 'classes.view'                               // see class rosters
+  | 'schedule.manage'                            // build the weekly timetable
+  | 'payroll.manage'                             // set teacher pay
+  | 'tasks.assign' | 'tasks.do'                  // to-dos for students
   | 'learn';                                     // take lessons, earn points
 
 export const ALL_PERMISSIONS: Permission[] = [
   'schools.create', 'schools.delete', 'school.edit', 'school.staff', 'school.classes', 'school.subjects',
   'school.teachers', 'school.students', 'school.curriculum', 'school.view', 'accounts.all',
   'curriculum.content', 'points.manage', 'email.builder', 'news.publish',
-  'assignments.create', 'assignments.grade', 'classes.view', 'learn',
+  'assignments.create', 'assignments.grade', 'classes.view', 'schedule.manage', 'payroll.manage',
+  'tasks.assign', 'tasks.do', 'learn',
 ];
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-  admin: ALL_PERMISSIONS.filter(p => p !== 'learn'),
+  admin: ALL_PERMISSIONS.filter(p => p !== 'learn' && p !== 'tasks.do' && p !== 'tasks.assign'),
   school_admin: [
     'school.edit', 'school.classes', 'school.subjects', 'school.teachers', 'school.students',
-    'school.curriculum', 'school.view', 'classes.view',
+    'school.curriculum', 'school.view', 'classes.view', 'schedule.manage',
   ],
-  teacher: ['assignments.create', 'assignments.grade', 'classes.view'],
-  student: ['learn'],
+  teacher: ['assignments.create', 'assignments.grade', 'classes.view', 'tasks.assign'],
+  student: ['learn', 'tasks.do'],
 };
 
 /** Where each role's power reaches. */
