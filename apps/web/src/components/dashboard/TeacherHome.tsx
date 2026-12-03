@@ -5,6 +5,8 @@ import { useAuthStore } from '@/store/authStore';
 import { useAccountStore } from '@/store/accountStore';
 import { useSchoolStore, type Day } from '@/store/schoolStore';
 import { usePayStore, monthlyPay } from '@/store/payStore';
+import { useLedgerStore } from '@/store/ledgerStore';
+import { instructorMonth } from '@/lib/ledger';
 import { useTaskStore, taskStudents } from '@/store/taskStore';
 import { useLanguageStore } from '@/store/languageStore';
 import { byTime, minutesOf, workDaysInMonth, toMin } from '@/lib/schedule';
@@ -39,6 +41,11 @@ export function TeacherHome() {
   const [offset, setOffset] = useState(0); // months from now
   const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const salary = monthlyPay(pay, workDaysInMonth(sessions, month.getFullYear(), month.getMonth()));
+  // Once attendance is logged for the month, show what was actually logged and paid instead of the estimate.
+  const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
+  const { visits, payouts } = useLedgerStore();
+  const logged = instructorMonth(user.id, monthKey, visits, payouts);
+  const hasLog = logged.days > 0 || logged.paid > 0;
   const monthName = new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric' }).format(month);
 
   const open = tasks.filter(x => x.teacherId === user.id && x.due >= todayIso()).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 4);
@@ -109,7 +116,17 @@ export function TeacherHome() {
             <CardDescription aria-live="polite">{monthName}</CardDescription>
           </CardHeader>
           <CardContent>
-            {!pay ? <p className="text-sm text-muted-foreground">{t('teacher.payNotSet')}</p> : (
+            {hasLog ? (
+              <div className="space-y-3">
+                <p className="text-3xl font-bold tabular-nums">{money(logged.owed)}</p>
+                <dl className="text-sm space-y-1">
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('teacher.loggedDays', { count: logged.days })}</dt><dd className="tabular-nums">{money(logged.owed)}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t('teacher.paidSoFar')}</dt><dd className="tabular-nums">{money(logged.paid)}</dd></div>
+                  <div className="flex justify-between gap-3 font-medium"><dt>{t('teacher.stillDue')}</dt><dd className="tabular-nums">{money(Math.max(0, logged.left))}</dd></div>
+                </dl>
+                <p className="text-xs text-muted-foreground">{t('teacher.loggedNote')}</p>
+              </div>
+            ) : !pay ? <p className="text-sm text-muted-foreground">{t('teacher.payNotSet')}</p> : (
               <div className="space-y-3">
                 <p className="text-3xl font-bold tabular-nums">{money(salary.total)}</p>
                 <dl className="text-sm">

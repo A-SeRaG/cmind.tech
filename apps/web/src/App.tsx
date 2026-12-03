@@ -25,6 +25,7 @@ import '@/store/integrity'; // removes pay and tasks of deleted accounts
 import { MySchedule } from '@/pages/MySchedule';
 import { Tasks } from '@/pages/Tasks';
 import { Finance } from '@/pages/Finance';
+import { Backup } from '@/pages/Backup';
 import { Schools } from '@/pages/Schools';
 import { SchoolDetail } from '@/pages/SchoolDetail';
 import { Toaster } from '@/components/ui/sonner';
@@ -98,6 +99,7 @@ function AppContent() {
         <Route path="admin/points" element={<RoleRoute allowedRoles={['admin']}><PointsAdmin /></RoleRoute>} />
         <Route path="admin/curriculum" element={<RoleRoute allowedRoles={['admin']}><CurriculumAdmin /></RoleRoute>} />
         <Route path="admin/finance" element={<RoleRoute allowedRoles={['admin']}><Finance /></RoleRoute>} />
+        <Route path="admin/backup" element={<RoleRoute allowedRoles={['admin']}><Backup /></RoleRoute>} />
         <Route path="admin/email" element={<RoleRoute allowedRoles={['admin']}><EmailBuilder /></RoleRoute>} />
         
         {/* Admin only routes */}
