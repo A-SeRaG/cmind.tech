@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts';
 import { useLanguageStore } from '@/store/languageStore';
 import { useMoney } from '@/lib/scheduleLabels';
-import type { monthlySeries } from '@/lib/finance';
 import { Button } from '@/components/ui/button';
 import { Table as TableIcon, BarChart3 } from 'lucide-react';
 
-type Series = ReturnType<typeof monthlySeries>;
+type Series = { key: string; moneyIn: number; moneyOut: number; closing: number }[];
 
 // Colours validated for colour-blind separation and contrast on both card surfaces (see index.css).
 const IN = 'hsl(var(--fin-in))';
@@ -82,7 +81,7 @@ export function FinanceCharts({ series }: { series: Series }) {
       ) : (
         <div className="grid gap-6 xl:grid-cols-2">
           <figure>
-            <figcaption className="text-sm font-medium mb-2">{t('fin.capitalOverTime')}</figcaption>
+            <figcaption className="text-sm font-medium mb-2">{t('fin.cashOverTime')}</figcaption>
             <div className="h-64" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={series} margin={{ top: 8, right: 12, bottom: 0, left: 4 }}>
@@ -90,7 +89,7 @@ export function FinanceCharts({ series }: { series: Series }) {
                   <XAxis dataKey="key" tickFormatter={k => month(k)} reversed={isRTL} {...axis} />
                   <YAxis tickFormatter={compact} width={48} orientation={isRTL ? 'right' : 'left'} {...axis} />
                   <Tooltip content={<ChartTooltip />} cursor={{ stroke: GRID }} />
-                  <Line type="linear" dataKey="closing" name={t('fin.capital')} stroke={IN} strokeWidth={2}
+                  <Line type="linear" dataKey="closing" name={t('ledger.cash')} stroke={IN} strokeWidth={2}
                     dot={{ r: 4, fill: IN, stroke: 'hsl(var(--card))', strokeWidth: 2 }} activeDot={{ r: 6 }} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>

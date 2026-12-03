@@ -17,6 +17,7 @@ import {
   Users,
   Mail,
   Landmark,
+  DatabaseBackup,
   CalendarDays,
   ListTodo,
   GraduationCap,
@@ -123,6 +124,12 @@ export function Sidebar() {
       label: t('navigation.finance'),
       href: '/admin/finance',
       icon: Landmark,
+      roles: ['admin']
+    },
+    {
+      label: t('navigation.backup'),
+      href: '/admin/backup',
+      icon: DatabaseBackup,
       roles: ['admin']
     },
     {

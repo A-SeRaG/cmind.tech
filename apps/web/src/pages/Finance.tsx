@@ -1,128 +1,74 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
-import { useFinanceStore, type Transaction } from '@/store/financeStore';
-import { useAccountStore } from '@/store/accountStore';
-import { capital, monthKey, monthTotals } from '@/lib/finance';
+import { useLedgerStore } from '@/store/ledgerStore';
+import { cashBalance, payables, receivables } from '@/lib/ledger';
 import { useMoney } from '@/lib/scheduleLabels';
-import { TransactionForm } from '@/components/finance/TransactionForm';
+import { TxnForm } from '@/components/ledger/TxnForm';
+import { SummaryTab } from '@/components/ledger/SummaryTab';
+import { TransactionsTab } from '@/components/ledger/TransactionsTab';
+import { ContractsTab } from '@/components/ledger/ContractsTab';
+import { InstructorsTab } from '@/components/ledger/InstructorsTab';
+import { FundsTab } from '@/components/ledger/FundsTab';
+import { PnlTab } from '@/components/ledger/PnlTab';
+import { CashFlowTab } from '@/components/ledger/CashFlowTab';
+import { SettingsTab } from '@/components/ledger/SettingsTab';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ArrowDownLeft, ArrowUpRight, Download, Plus, Trash2 } from 'lucide-react';
+import { Landmark, Plus } from 'lucide-react';
 
-/** Every transaction, with filters, CSV export and corrections. */
+const TABS = ['summary', 'transactions', 'contracts', 'instructors', 'funds', 'pnl', 'cash', 'settings'] as const;
+
+/** CMind's books: summary, entries, school contracts, instructors, funds, P&L, cash flow and settings. */
 export function Finance() {
   const { t } = useTranslation();
   const money = useMoney();
-  const { transactions, removeTransaction } = useFinanceStore();
-  const accounts = useAccountStore(s => s.accounts);
-  const [type, setType] = useState<'all' | Transaction['type']>('all');
-  const [month, setMonth] = useState('');
+  const { settings, txns } = useLedgerStore();
+  const [tab, setTab] = useState<(typeof TABS)[number]>('summary');
   const [adding, setAdding] = useState(false);
-  const [deleting, setDeleting] = useState<Transaction | null>(null);
-
-  const list = [...transactions]
-    .filter(x => (type === 'all' || x.type === type) && (!month || monthKey(x.date) === month))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  const totals = month ? monthTotals(transactions, month) : null;
-
-  const exportCsv = () => {
-    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const rows = list.map(x => [x.date, x.type, x.type === 'deposit' ? x.amount : -x.amount, x.category, x.note, accounts.find(a => a.id === x.createdBy)?.name ?? ''].map(cell).join(','));
-    const csv = ['date,type,amount_egp,category,note,recorded_by', ...rows].join('\r\n');
-    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a'); a.href = url; a.download = `cmind-transactions${month ? '-' + month : ''}.csv`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const cash = cashBalance(settings, txns);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">{t('fin.transactions')}</h1>
-          <p className="text-muted-foreground mt-1">{t('fin.capital')}: <strong className="text-foreground tabular-nums">{money(capital(transactions))}</strong></p>
+          <h1 className="text-3xl font-bold flex items-center gap-2"><Landmark className="w-7 h-7 text-primary" />{t('ledger.title', { name: settings.companyName })}</h1>
+          <p className="text-muted-foreground mt-1">{t('ledger.subtitle')}</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={exportCsv} disabled={!list.length}><Download className="w-4 h-4 me-2" />CSV</Button>
-          <Button onClick={() => setAdding(true)}><Plus className="w-4 h-4 me-2" />{t('fin.newTx')}</Button>
-        </div>
+        <Button onClick={() => setAdding(true)}><Plus className="w-4 h-4 me-2" />{t('ledger.newTxn')}</Button>
       </div>
-      <Card>
-        <CardContent className="p-4 space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-            <div className="space-y-1.5">
-              <Label htmlFor="fl-type">{t('fin.type')}</Label>
-              <NativeSelect id="fl-type" className="sm:w-44" value={type} onChange={e => setType(e.target.value as typeof type)}>
-                <option value="all">{t('fin.allTypes')}</option>
-                <option value="deposit">{t('fin.deposit')}</option>
-                <option value="withdraw">{t('fin.withdraw')}</option>
-              </NativeSelect>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="fl-month">{t('fin.month')}</Label>
-              <Input id="fl-month" type="month" dir="ltr" className="sm:w-44" value={month} onChange={e => setMonth(e.target.value)} />
-            </div>
-            {totals && (
-              <p className="text-sm sm:ms-auto" role="status">
-                {t('fin.moneyIn')}: <span className="tabular-nums">{money(totals.moneyIn)}</span> · {t('fin.moneyOut')}: <span className="tabular-nums">{money(totals.moneyOut)}</span>
-              </p>
-            )}
-          </div>
-          {list.length === 0 ? <p className="text-muted-foreground py-8 text-center">{t('fin.empty')}</p> : (
-            <Table>
-              <TableHeader><TableRow>
-                <TableHead>{t('fin.date')}</TableHead><TableHead>{t('fin.category')}</TableHead><TableHead>{t('fin.note')}</TableHead>
-                <TableHead>{t('fin.recordedBy')}</TableHead><TableHead className="text-end">{t('fin.amount')}</TableHead><TableHead className="w-12"><span className="sr-only">{t('common.actions')}</span></TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {list.map(x => (
-                  <TableRow key={x.id}>
-                    <TableCell dir="ltr" className="whitespace-nowrap">{x.date}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5">
-                        {x.type === 'deposit' ? <ArrowDownLeft className="w-4 h-4 text-[hsl(var(--fin-in))]" aria-label={t('fin.deposit')} /> : <ArrowUpRight className="w-4 h-4 text-[hsl(var(--fin-out))]" aria-label={t('fin.withdraw')} />}
-                        {t(`fin.cat.${x.category}`)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate">{x.note || '-'}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{accounts.find(a => a.id === x.createdBy)?.name ?? '-'}</TableCell>
-                    <TableCell className="text-end tabular-nums font-medium whitespace-nowrap">{x.type === 'deposit' ? '+' : '−'}{money(x.amount)}</TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="icon" className="text-red-500" aria-label={`${t('common.delete')} ${x.date} ${money(x.amount)}`} onClick={() => setDeleting(x)}><Trash2 className="w-4 h-4" /></Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+
+      <div className="grid gap-4 sm:grid-cols-3 stagger">
+        {[
+          { label: t('ledger.cash'), value: cash, tone: cash < 0 },
+          { label: t('ledger.owedToUs'), value: receivables(txns) },
+          { label: t('ledger.weOwe'), value: payables(txns) },
+        ].map(k => (
+          <Card key={k.label}><CardContent className="p-4">
+            <p className="text-sm text-muted-foreground">{k.label}</p>
+            <p className={`text-2xl font-bold mt-1 tabular-nums ${k.tone ? 'text-red-600' : ''}`}>{money(k.value)}</p>
+          </CardContent></Card>
+        ))}
+      </div>
+
+      <Tabs value={tab} onValueChange={v => setTab(v as typeof tab)}>
+        <TabsList className="flex-wrap h-auto justify-start">
+          {TABS.map(k => <TabsTrigger key={k} value={k}>{t(`ledger.tabs.${k}`)}</TabsTrigger>)}
+        </TabsList>
+        <TabsContent value="summary" className="mt-6"><SummaryTab /></TabsContent>
+        <TabsContent value="transactions" className="mt-6"><TransactionsTab /></TabsContent>
+        <TabsContent value="contracts" className="mt-6"><ContractsTab /></TabsContent>
+        <TabsContent value="instructors" className="mt-6"><InstructorsTab /></TabsContent>
+        <TabsContent value="funds" className="mt-6"><FundsTab /></TabsContent>
+        <TabsContent value="pnl" className="mt-6"><PnlTab /></TabsContent>
+        <TabsContent value="cash" className="mt-6"><CashFlowTab /></TabsContent>
+        <TabsContent value="settings" className="mt-6"><SettingsTab /></TabsContent>
+      </Tabs>
+
       <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className="max-w-lg">{adding && <TransactionForm onDone={() => setAdding(false)} />}</DialogContent>
+        <DialogContent className="max-w-2xl">{adding && <TxnForm onDone={() => setAdding(false)} />}</DialogContent>
       </Dialog>
-      <AlertDialog open={!!deleting} onOpenChange={o => !o && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('fin.deleteTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{deleting && t('fin.deleteText', { amount: money(deleting.amount), date: deleting.date })}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 text-white hover:bg-red-700" onClick={() => { if (deleting) { removeTransaction(deleting.id); toast.success(t('fin.deleted')); } setDeleting(null); }}>
-              {t('accounts.remove')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

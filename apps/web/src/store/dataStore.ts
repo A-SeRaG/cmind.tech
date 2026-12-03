@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import type { 
   Assignment, 
   Group, 
@@ -30,82 +31,13 @@ interface DataState {
   getStats: () => DashboardStats;
 }
 
-// Mock data
-const trackAssessment = (id: string, title: string, due: string): Assignment => ({
-  id, title, description: 'Track assessment. A full mark before the deadline earns bonus points.',
-  groupId: 'group1', teacherId: '', dueDate: due, type: 'mcq', createdAt: '2026-09-15T10:00:00', questionCount: 10
-});
 
-const mockAssignments: Assignment[] = [
-  trackAssessment('a-scratch', 'Scratch Basics Quiz', '2026-12-15T23:59:00'),
-  trackAssessment('a-robotics', 'Robotics Fundamentals Quiz', '2026-12-20T23:59:00'),
-  trackAssessment('a-ai', 'AI Concepts Quiz', '2026-12-25T23:59:00'),
-  trackAssessment('a-chess', 'Chess Tactics Quiz', '2026-12-30T23:59:00'),
-  {
-    id: '1',
-    title: 'Mathematics Quiz - Algebra',
-    description: 'Test your knowledge of algebraic equations and expressions.',
-    groupId: 'group1',
-    teacherId: '',
-    dueDate: '2026-04-20T23:59:00',
-    type: 'mcq',
-    createdAt: '2026-04-10T10:00:00',
-    questionCount: 10
-  },
-  {
-    id: '2',
-    title: 'Science Project - Ecosystems',
-    description: 'Submit a PDF report on local ecosystems.',
-    groupId: 'group1',
-    teacherId: '',
-    dueDate: '2026-04-25T23:59:00',
-    type: 'upload',
-    createdAt: '2026-04-12T14:00:00'
-  },
-  {
-    id: '3',
-    title: 'History Essay - Ancient Civilizations',
-    description: 'Write an essay about ancient Egyptian civilization.',
-    groupId: 'group1',
-    teacherId: '',
-    dueDate: '2026-04-30T23:59:00',
-    type: 'upload',
-    createdAt: '2026-04-13T09:00:00'
-  }
-];
+const mockAssignments: Assignment[] = [];
 
 // Classes live in schoolStore; this list is kept in sync from there.
 const mockGroups: Group[] = [];
 
-const mockNews: NewsItem[] = [
-  {
-    id: '1',
-    schoolId: 'school1',
-    title: 'School Annual Sports Day',
-    body: 'Join us for the annual sports day on April 25th. All students are encouraged to participate in various sports activities.',
-    authorId: '3',
-    authorName: 'Mr. Administrator',
-    publishedAt: '2026-04-10T08:00:00'
-  },
-  {
-    id: '2',
-    schoolId: 'school1',
-    title: 'Midterm Exam Schedule Released',
-    body: 'The midterm examination schedule has been released. Please check your student portal for detailed information.',
-    authorId: '3',
-    authorName: 'Mr. Administrator',
-    publishedAt: '2026-04-12T10:30:00'
-  },
-  {
-    id: '3',
-    schoolId: 'school1',
-    title: 'New Library Books Available',
-    body: 'We have added 500 new books to our school library. Come and explore the new collection!',
-    authorId: '2',
-    authorName: 'Ms. Saber Mohammed',
-    publishedAt: '2026-04-13T14:00:00'
-  }
-];
+const mockNews: NewsItem[] = [];
 
 const mockMessages: ChatMessage[] = [];
 
@@ -114,7 +46,7 @@ const mockSubmissions: Submission[] = [];
 // Accounts live in accountStore; this list is kept in sync from there.
 const mockUsers: User[] = [];
 
-export const useDataStore = create<DataState>()((set, get) => ({
+export const useDataStore = create<DataState>()(persist((set, get) => ({
   assignments: mockAssignments,
   groups: mockGroups,
   news: mockNews,
@@ -189,4 +121,8 @@ export const useDataStore = create<DataState>()((set, get) => ({
       pendingSubmissions: state.submissions.filter(s => s.status === 'pending').length
     };
   }
+}), {
+  // Users and classes are kept in sync from the account and school stores, so they are not saved here.
+  name: 'cmind-data-v1',
+  partialize: (s) => ({ assignments: s.assignments, news: s.news, messages: s.messages, submissions: s.submissions }),
 }));
