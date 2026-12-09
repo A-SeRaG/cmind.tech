@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useLedgerStore, type Txn } from '@/store/ledgerStore';
-import { useAccountStore } from '@/store/accountStore';
 import { useLedgerText } from '@/lib/ledgerLabels';
 import { useMoney } from '@/lib/scheduleLabels';
 import { todayIso } from '@/lib/tasks';
 import { TxnForm } from './TxnForm';
+import { TxnDetails } from './TxnDetails';
+import { SettleDialog } from './SettleDialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,19 +26,21 @@ export function TransactionsTab() {
   const { t } = useTranslation();
   const money = useMoney();
   const L = useLedgerText();
-  const { txns, contracts, settle, removeTxn } = useLedgerStore();
-  const accounts = useAccountStore(s => s.accounts);
+  const { txns, contracts, removeTxn } = useLedgerStore();
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
   const [status, setStatus] = useState('all');
   const [month, setMonth] = useState('');
   const [editing, setEditing] = useState<Txn | null>(null);
   const [deleting, setDeleting] = useState<Txn | null>(null);
+  const [viewing, setViewing] = useState<Txn | null>(null);
+  const [paying, setPaying] = useState<Txn | null>(null);
 
   const query = q.trim().toLowerCase();
   const list = txns
     .filter(x => (type === 'all' || x.type === type) && (status === 'all' || x.status === status) && (!month || x.date.startsWith(month)))
-    .filter(x => !query || [x.note, L.cat(x.category), contracts.find(c => c.id === x.contractId)?.school ?? '', String(x.amount)].some(s => s.toLowerCase().includes(query)))
+    .filter(x => !query || [x.title, x.description, x.paidBy, x.paidTo, x.place, x.reference, x.note, x.schoolName, L.cat(x.category), contracts.find(c => c.id === x.contractId)?.school, String(x.amount)]
+      .some(s => (s ?? '').toLowerCase().includes(query)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const totalIn = list.filter(x => x.type === 'in').reduce((n, x) => n + x.amount, 0);
   const totalOut = list.filter(x => x.type === 'out').reduce((n, x) => n + x.amount, 0);
@@ -77,7 +80,7 @@ export function TransactionsTab() {
         {list.length === 0 ? <p className="text-muted-foreground py-8 text-center">{t('ledger.empty')}</p> : (
           <Table>
             <TableHeader><TableRow>
-              <TableHead>{t('ledger.date')}</TableHead><TableHead>{t('ledger.category')}</TableHead><TableHead>{t('ledger.details')}</TableHead>
+              <TableHead>{t('ledger.date')}</TableHead><TableHead>{t('ledger.category')}</TableHead><TableHead>{t('ledger.titleField')}</TableHead>
               <TableHead>{t('ledger.status')}</TableHead><TableHead className="text-end">{t('ledger.amount')}</TableHead><TableHead className="text-end">{t('common.actions')}</TableHead>
             </TableRow></TableHeader>
             <TableBody>
@@ -94,8 +97,12 @@ export function TransactionsTab() {
                       </span>
                     </TableCell>
                     <TableCell className="max-w-xs">
-                      <span className="block truncate">{x.note || '-'}</span>
-                      <span className="block text-xs text-muted-foreground truncate">{[c?.school ?? (x.schoolId ? L.school(x.schoolId) : ''), L.method(x.method), accounts.find(a => a.id === x.createdBy)?.name].filter(Boolean).join(' · ')}</span>
+                      <button type="button" onClick={() => setViewing(x)} className="block w-full text-start rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <span className="block truncate font-medium hover:underline underline-offset-2">{x.title || x.note || L.cat(x.category)}</span>
+                        <span className="block text-xs text-muted-foreground truncate">
+                          {[x.description, x.paidBy && `${t(x.type === 'in' ? 'ledger.fromWho' : 'ledger.paidByShort')} ${x.paidBy}`, c?.school ?? x.schoolName ?? (x.schoolId ? L.school(x.schoolId) : ''), L.method(x.method)].filter(Boolean).join(' · ')}
+                        </span>
+                      </button>
                     </TableCell>
                     <TableCell>
                       {x.status === 'paid'
@@ -105,7 +112,7 @@ export function TransactionsTab() {
                     <TableCell className="text-end tabular-nums font-medium whitespace-nowrap">{x.type === 'in' ? '+' : '−'}{money(x.amount)}</TableCell>
                     <TableCell className="text-end whitespace-nowrap">
                       {x.status === 'due' && (
-                        <Button variant="ghost" size="sm" onClick={() => { settle(x.id, today); toast.success(t('ledger.settled')); }} aria-label={`${t('ledger.settle')}: ${L.cat(x.category)} ${money(x.amount)}`}>
+                        <Button variant="ghost" size="sm" onClick={() => setPaying(x)} aria-label={`${t('ledger.settle')}: ${L.cat(x.category)} ${money(x.amount)}`}>
                           <Check className="w-4 h-4 me-1" />{t('ledger.settle')}
                         </Button>
                       )}
@@ -119,6 +126,9 @@ export function TransactionsTab() {
           </Table>
         )}
       </CardContent>
+      <TxnDetails txn={viewing} onClose={() => setViewing(null)} onOpen={setViewing}
+        onEdit={x => { setViewing(null); setEditing(x); }} onSettle={x => { setViewing(null); setPaying(x); }} onDelete={x => { setViewing(null); setDeleting(x); }} />
+      <SettleDialog txn={paying} onClose={() => setPaying(null)} />
       <Dialog open={!!editing} onOpenChange={o => !o && setEditing(null)}>
         <DialogContent className="max-w-2xl">{editing && <TxnForm value={editing} onDone={() => setEditing(null)} />}</DialogContent>
       </Dialog>

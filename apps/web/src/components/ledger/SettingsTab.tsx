@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DatabaseBackup, Download, Plus, X } from 'lucide-react';
+import { DatabaseCard } from './CloudStatus';
+import { ExcelButton } from './ExcelButton';
 
 /** Categories the app itself relies on (installments, instructor payouts) can't be removed. */
 const LOCKED = ['school_contract', 'trainer_wages'];
@@ -61,15 +63,21 @@ export function SettingsTab() {
 
   const name_ = (id: string) => accounts.find(a => a.id === id)?.name ?? id;
   const exports: { key: string; rows: () => Record<string, unknown>[] }[] = [
-    { key: 'transactions', rows: () => store.txns.map(x => ({ date: x.date, type: x.type, amount: x.amount, category: L.cat(x.category), status: x.status, paid_date: x.paidDate ?? '', method: L.method(x.method), contract: store.contracts.find(c => c.id === x.contractId)?.school ?? '', school: x.schoolId ? L.school(x.schoolId) : '', note: x.note, recorded_by: name_(x.createdBy) })) },
+    { key: 'transactions', rows: () => store.txns.map(x => ({
+      id: x.id, date: x.date, type: x.type, title: x.title ?? '', description: x.description ?? '', amount: x.amount, category: L.cat(x.category),
+      status: x.status, paid_date: x.paidDate ?? '', method: L.method(x.method), paid_by: x.paidBy ?? '', paid_to: x.paidTo ?? '', place: x.place ?? '',
+      reference: x.reference ?? '', contract: store.contracts.find(c => c.id === x.contractId)?.school ?? '', school: x.schoolName || (x.schoolId ? L.school(x.schoolId) : ''),
+      part_of: x.parentId ?? '', note: x.note, recorded_by: name_(x.createdBy), payment_recorded_by: x.settledBy ? name_(x.settledBy) : '',
+    })) },
     { key: 'contracts', rows: () => store.contracts.map(c => ({ school: c.school, number: c.number, value: c.value, service: c.service, start: c.start, end: c.end, contact: c.contact, phone: c.phone, notes: c.notes })) },
-    { key: 'attendance', rows: () => store.visits.map(v => ({ date: v.date, instructor: name_(v.teacherId), school: L.school(v.schoolId), days: v.days, rate: v.rate, amount: v.days * v.rate })) },
-    { key: 'payouts', rows: () => store.payouts.map(p => ({ date: p.date, month: p.month, instructor: name_(p.teacherId), amount: p.amount, per_school: Object.entries(p.perSchool).map(([k, v]) => `${L.school(k)}: ${v}`).join('; ') })) },
+    { key: 'attendance', rows: () => store.visits.map(v => ({ date: v.date, instructor: v.teacherName || name_(v.teacherId), school: L.school(v.schoolId), days: v.days, rate: v.rate, amount: v.days * v.rate })) },
+    { key: 'payouts', rows: () => store.payouts.map(p => ({ date: p.date, month: p.month, instructor: p.teacherName || name_(p.teacherId), amount: p.amount, per_school: Object.entries(p.perSchool).map(([k, v]) => `${L.school(k)}: ${v}`).join('; ') })) },
     { key: 'funds', rows: () => store.transfers.map(f => ({ date: f.date, from: f.from, to: f.to, amount: f.amount, note: f.note })) },
   ];
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <div className="lg:col-span-2"><DatabaseCard /></div>
       <Card>
         <CardHeader><CardTitle className="text-base">{t('ledger.company')}</CardTitle></CardHeader>
         <CardContent>
@@ -91,6 +99,8 @@ export function SettingsTab() {
       <Card>
         <CardHeader><CardTitle className="text-base">{t('ledger.exportTitle')}</CardTitle><CardDescription>{t('ledger.exportText')}</CardDescription></CardHeader>
         <CardContent className="space-y-3">
+          <ExcelButton variant="default" />
+          <p className="text-xs text-muted-foreground">{t('excel.sheetsHelp')}</p>
           <div className="flex flex-wrap gap-2">
             {exports.map(x => (
               <Button key={x.key} variant="outline" size="sm" onClick={() => {

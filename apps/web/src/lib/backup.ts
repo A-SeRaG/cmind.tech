@@ -12,7 +12,8 @@ export const BACKUP_FORMAT = 'cmind-lms-backup';
 export const BACKUP_VERSION = 1;
 export const KEY_PREFIX = 'cmind-';
 /** Never backed up or restored: the login session and backup bookkeeping. */
-export const SKIP_KEYS = ['cmind-auth-v2', 'cmind-last-backup'];
+// Not saved in backups: the login session, and the database outbox / sync markers (a restore re-sends everything).
+export const SKIP_KEYS = ['cmind-auth-v2', 'cmind-last-backup', 'cmind-ledger-outbox', 'cmind-ledger-synced-with', 'cmind-ledger-replace', 'cmind-ledger-refused'];
 const KDF_ITERATIONS = 310_000;
 
 export interface BackupSummary {
