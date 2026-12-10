@@ -17,6 +17,7 @@ export function useLedgerText() {
     school: useCallback((id?: string) => (id ? schools.find(s => s.id === id)?.name ?? contracts.find(c => c.schoolId === id)?.school ?? '-' : '-'), [schools, contracts]),
     month: useCallback((key: string, long = true) => new Intl.DateTimeFormat(locale, { month: long ? 'long' : 'short', year: long ? 'numeric' : undefined })
       .format(new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1)), [locale]),
+    stamp: useCallback((iso: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)), [locale]),
     date: useCallback((iso: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso + 'T00:00:00')), [locale]),
   };
 }

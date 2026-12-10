@@ -88,7 +88,7 @@ export function SummaryTab() {
                 <li key={x.id} className="flex items-center gap-3 py-2.5 text-sm">
                   {x.type === 'in' ? <ArrowDownLeft className="w-4 h-4 text-[hsl(var(--fin-in))]" aria-label={t('ledger.in')} /> : <ArrowUpRight className="w-4 h-4 text-[hsl(var(--fin-out))]" aria-label={t('ledger.out')} />}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate">{L.cat(x.category)}{x.note ? ` · ${x.note}` : ''}</p>
+                    <p className="truncate">{x.title || L.cat(x.category)}{x.title ? '' : x.note ? ` · ${x.note}` : ''}</p>
                     <p className="text-xs text-muted-foreground">{L.date(x.date)}{x.status === 'due' ? ` · ${t(x.type === 'in' ? 'ledger.dueIn' : 'ledger.dueOut')}` : ''}</p>
                   </div>
                   <span className="tabular-nums font-medium">{x.type === 'in' ? '+' : '−'}{money(x.amount)}</span>

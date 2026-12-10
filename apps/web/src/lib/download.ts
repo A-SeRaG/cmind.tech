@@ -19,4 +19,9 @@ export function toCsv(rows: Record<string, unknown>[]) {
   return '﻿' + [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
 }
 
-export const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+/** Local date and time for file names: 2026-12-10-00-50. */
+export const stamp = () => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}-${p(d.getMinutes())}`;
+};

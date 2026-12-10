@@ -22,6 +22,7 @@ import { useAuthStore } from '@/store/authStore';
 import type { UserRole } from '@/types';
 import '@/store/schoolStore'; // starts class/account syncing
 import '@/store/integrity'; // removes pay and tasks of deleted accounts
+import { initCloud } from '@/lib/cloud/ledgerSync';
 import { MySchedule } from '@/pages/MySchedule';
 import { Tasks } from '@/pages/Tasks';
 import { Finance } from '@/pages/Finance';
@@ -64,6 +65,10 @@ function RoleRoute({
 
 function AppContent() {
   const { isRTL } = useLanguageStore();
+  const role = useAuthStore(s => s.user?.role);
+
+  // The company books live in the database; only admins open them.
+  useEffect(() => { if (role === 'admin') void initCloud(); }, [role]);
 
   useEffect(() => {
     // Apply RTL direction

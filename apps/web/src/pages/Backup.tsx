@@ -1,3 +1,4 @@
+import { OUTBOX_KEY, REPLACE_KEY } from '@/lib/cloud/ledgerSync';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -98,6 +99,9 @@ export function Backup() {
     Object.keys({ ...collect() }).forEach(k => localStorage.removeItem(k));
     Object.entries(ready.data).forEach(([k, v]) => localStorage.setItem(k, v));
     localStorage.setItem('cmind-restored-at', new Date().toISOString());
+    // If the books are kept in the database, the restored books replace the database copy on next connect.
+    localStorage.removeItem(OUTBOX_KEY);
+    localStorage.setItem(REPLACE_KEY, '1');
     // Reload so every part of the app reads the restored data from scratch.
     setTimeout(() => window.location.reload(), saveFirst ? 800 : 0);
   };

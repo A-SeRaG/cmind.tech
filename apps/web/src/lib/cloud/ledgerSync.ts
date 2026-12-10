@@ -1,0 +1,392 @@
+import { create } from 'zustand';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_SETTINGS, useLedgerStore } from '@/store/ledgerStore';
+import { loadCloudConfig } from './config';
+import {
+  COLLECTIONS, FROM_ROW, TABLE_OF, TABLE_ORDER, TO_ROW, diffById, settingsFromRow, settingsToRow,
+  type Collection, type Row, type Table,
+} from './ledgerRows';
+
+/**
+ * Keeps the company books in the Supabase database.
+ *
+ * - Every change in the app goes into an outbox saved in this browser, then to the database.
+ *   If the internet drops or the tab closes, nothing is lost: the outbox is sent on the next chance.
+ * - The database is the source of truth: on sign-in, on focus, every 2 minutes and whenever another
+ *   admin changes something (live updates), the app reloads the books from it.
+ * - The first time a browser connects, whatever it already holds is uploaded (by id, so twice is harmless).
+ * - After a backup is restored, the restored books replace the database copy.
+ */
+
+export type Phase = 'loading' | 'off' | 'signed-out' | 'not-setup' | 'no-access' | 'ready';
+export type ConnectResult = 'ok' | 'bad-login' | 'no-access' | 'not-setup' | 'off' | 'network';
+export interface Refused { key: string; table: Table; id: string; message: string }
+
+interface CloudState {
+  phase: Phase;
+  email?: string;
+  online: boolean;
+  syncing: boolean;
+  pending: number;
+  lastSync?: string;
+  problem?: 'network' | 'server';
+  refused: Refused[];
+}
+
+export const OUTBOX_KEY = 'cmind-ledger-outbox';
+export const SYNCED_KEY = 'cmind-ledger-synced-with';
+export const REPLACE_KEY = 'cmind-ledger-replace';
+const REFUSED_KEY = 'cmind-ledger-refused';
+const ALL_TABLES: Table[] = ['ledger_settings', ...COLLECTIONS.map(c => TABLE_OF[c])];
+const PAGE = 1000;
+
+const readJson = <T,>(key: string, fallback: T): T => {
+  try { return JSON.parse(localStorage.getItem(key) ?? '') as T; } catch { return fallback; }
+};
+
+interface Op { table: Table; id: string; row: Row | null; seq: number }
+const outbox = new Map<string, Op>(readJson<Op[]>(OUTBOX_KEY, []).map(o => [`${o.table}:${o.id}`, o]));
+let seq = Math.max(0, ...[...outbox.values()].map(o => o.seq));
+
+export const useCloudStore = create<CloudState>(() => ({
+  phase: 'loading',
+  online: typeof navigator === 'undefined' ? true : navigator.onLine,
+  syncing: false,
+  pending: outbox.size,
+  refused: readJson<Refused[]>(REFUSED_KEY, []),
+}));
+const patch = (p: Partial<CloudState>) => useCloudStore.setState(p);
+
+// ── Outbox ──────────────────────────────────────────────────────────────────
+let localVersion = 0;
+function saveOutbox() {
+  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify([...outbox.values()])); } catch { /* storage full: still in memory */ }
+  patch({ pending: outbox.size });
+}
+function enqueue(table: Table, id: string, row: Row | null) {
+  outbox.set(`${table}:${id}`, { table, id, row, seq: ++seq });
+  localVersion++;
+  saveOutbox();
+  scheduleFlush(250);
+}
+/**
+ * Queue every record this browser holds. Settings only when replacing (a restored backup): on a first
+ * connect the database's settings win, so a fresh browser's default settings never overwrite real ones.
+ */
+function enqueueAll(withSettings: boolean) {
+  const s = useLedgerStore.getState();
+  if (withSettings) enqueue('ledger_settings', 'main', settingsToRow(s.settings));
+  for (const c of COLLECTIONS) for (const x of s[c]) enqueue(TABLE_OF[c], x.id, TO_ROW[c](x));
+}
+
+// Every change in the books → outbox. Changes that came from the database are skipped.
+let applyingRemote = false;
+const watch = () => useLedgerStore.subscribe((next, prev) => {
+  if (applyingRemote) return;
+  for (const c of COLLECTIONS) {
+    const { upserts, deletes } = diffById<{ id: string }>(prev[c], next[c]);
+    for (const x of upserts) enqueue(TABLE_OF[c], x.id, TO_ROW[c](x as never));
+    for (const id of deletes) enqueue(TABLE_OF[c], id, null);
+  }
+  if (prev.settings !== next.settings) enqueue('ledger_settings', 'main', settingsToRow(next.settings));
+});
+if (useLedgerStore.persist.hasHydrated()) watch();
+else useLedgerStore.persist.onFinishHydration(() => watch());
+
+// ── Client ──────────────────────────────────────────────────────────────────
+let client: SupabaseClient | null = null;
+let projectUrl = '';
+async function getClient(): Promise<SupabaseClient | null> {
+  if (client) return client;
+  const cfg = await loadCloudConfig();
+  if (!cfg) return null;
+  const { createClient } = await import('@supabase/supabase-js');
+  client ??= createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  projectUrl = cfg.url;
+  return client;
+}
+
+interface DbError { message?: string; code?: string; status?: number }
+const isNetwork = (e: DbError) => !e.code && /fetch|network|load failed|timed? ?out|abort/i.test(e.message ?? '');
+const isAuthLost = (e: DbError) => e.code === 'PGRST301' || e.code === 'PGRST303' || e.status === 401 || /jwt/i.test(e.message ?? '');
+const isDenied = (e: DbError) => e.code === '42501' || e.status === 403;
+const isBadData = (e: DbError) => /^(22|23)/.test(e.code ?? '');
+
+// ── Start / stop ────────────────────────────────────────────────────────────
+let started = false;
+let channel: RealtimeChannel | null = null;
+let timer: ReturnType<typeof setInterval> | null = null;
+let lastPull = 0;
+
+export async function initCloud() {
+  if (started) return;
+  started = true;
+  window.addEventListener('online', () => { patch({ online: true }); void flush().then(() => pull()); });
+  window.addEventListener('offline', () => patch({ online: false }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - lastPull > 30_000) void pull();
+  });
+  const c = await getClient();
+  if (!c) { patch({ phase: 'off' }); return; }
+  c.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') { stopLive(); patch({ phase: 'signed-out' }); }
+  });
+  const { data } = await c.auth.getSession();
+  if (!data.session) { patch({ phase: 'signed-out' }); return; }
+  patch({ email: data.session.user.email });
+  const access = await checkAccess();
+  if (access === 'ok' || access === 'network') await begin(access === 'network');
+  else patch({ phase: access });
+}
+
+async function checkAccess(): Promise<'ok' | 'no-access' | 'not-setup' | 'network'> {
+  const { data, error } = await client!.rpc('ledger_access');
+  if (!error) return data === true ? 'ok' : 'no-access';
+  if (isNetwork(error)) return 'network';
+  if (error.code === 'PGRST202' || error.code === '42883' || error.code === 'PGRST205') return 'not-setup';
+  return 'no-access';
+}
+
+async function begin(offline = false) {
+  patch({ phase: 'ready', problem: offline ? 'network' : undefined });
+  if (localStorage.getItem(REPLACE_KEY)) {
+    await replaceDatabase();
+  } else if (localStorage.getItem(SYNCED_KEY) !== projectUrl) {
+    enqueueAll(false);                   // first time on this database: upload what this browser has
+    localStorage.setItem(SYNCED_KEY, projectUrl);
+  }
+  await flush();
+  await pull();
+  startLive();
+}
+
+function startLive() {
+  if (!client || channel) return;
+  channel = client.channel('cmind-ledger');
+  for (const table of ALL_TABLES) {
+    channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => schedulePull(800));
+  }
+  channel.subscribe();
+  timer = setInterval(() => { if (document.visibilityState === 'visible') void pull(); }, 120_000);
+}
+function stopLive() {
+  if (channel && client) void client.removeChannel(channel);
+  channel = null;
+  if (timer) clearInterval(timer);
+  timer = null;
+}
+
+/** Sign in to the database. Called by the Connect dialog and, quietly, when an admin logs in to the LMS. */
+export async function connect(email: string, password: string): Promise<ConnectResult> {
+  const c = await getClient();
+  if (!c) { patch({ phase: 'off' }); return 'off'; }
+  const { error } = await c.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) return isNetwork(error) ? 'network' : 'bad-login';
+  patch({ email: email.trim().toLowerCase() });
+  const access = await checkAccess();
+  if (access === 'ok') { await begin(); return 'ok'; }
+  if (access === 'network') { await begin(true); return 'network'; }
+  await c.auth.signOut();
+  patch({ phase: access });
+  return access;
+}
+
+/** Sign out of the database only (the LMS session stays). */
+export async function disconnect() {
+  stopLive();
+  if (client) await client.auth.signOut();
+  patch({ phase: client ? 'signed-out' : 'off', email: undefined });
+}
+
+/**
+ * LMS logout: sign out of the database too, and if everything is saved there,
+ * remove the books from this browser so the next person on this computer can't see them.
+ */
+export async function onLogout() {
+  const { phase } = useCloudStore.getState();
+  if (phase === 'ready' && outbox.size === 0) {
+    applyingRemote = true;
+    try {
+      useLedgerStore.setState({ settings: DEFAULT_SETTINGS, txns: [], contracts: [], visits: [], payouts: [], transfers: [] });
+    } finally { applyingRemote = false; }
+  }
+  if (client && phase !== 'off') await disconnect();
+}
+
+// ── Sending ─────────────────────────────────────────────────────────────────
+let flushing: Promise<void> | null = null;
+let again = false;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let retryDelay = 0;
+
+function scheduleFlush(ms: number) {
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => { flushTimer = null; void flush(); }, ms);
+}
+function scheduleRetry() {
+  retryDelay = Math.min(60_000, retryDelay ? retryDelay * 2 : 2_000);
+  scheduleFlush(retryDelay);
+}
+
+/** Send everything in the outbox. Safe to call any time. */
+export function flush(): Promise<void> {
+  if (flushing) { again = true; return flushing; }
+  flushing = sendOutbox().finally(() => {
+    flushing = null;
+    if (again) { again = false; void flush(); }
+  });
+  return flushing;
+}
+
+function markDone(ops: Op[]) {
+  for (const o of ops) {
+    const key = `${o.table}:${o.id}`;
+    if (outbox.get(key) === o) outbox.delete(key);   // unless it changed again meanwhile
+  }
+  saveOutbox();
+}
+
+function refuse(op: Op, message: string) {
+  const key = `${op.table}:${op.id}`;
+  if (outbox.get(key) === op) outbox.delete(key);
+  const refused = [...useCloudStore.getState().refused.filter(r => r.key !== key), { key, table: op.table, id: op.id, message }];
+  try { localStorage.setItem(REFUSED_KEY, JSON.stringify(refused)); } catch { /* ignore */ }
+  patch({ refused });
+  saveOutbox();
+}
+
+export function clearRefused() {
+  localStorage.removeItem(REFUSED_KEY);
+  patch({ refused: [] });
+}
+
+/** Returns false when sending should stop for now. */
+async function onError(error: DbError, ops: Op[], retryOne: (op: Op) => Promise<DbError | null>): Promise<boolean> {
+  if (isNetwork(error)) { patch({ problem: 'network' }); scheduleRetry(); return false; }
+  if (isAuthLost(error)) { stopLive(); patch({ phase: 'signed-out' }); return false; }
+  if (isDenied(error)) { stopLive(); patch({ phase: 'no-access' }); return false; }
+  if (isBadData(error)) {
+    // One bad row fails the whole batch: send them one by one and set aside only the bad ones.
+    for (const op of ops) {
+      const e = ops.length === 1 ? error : await retryOne(op);
+      if (!e) markDone([op]);
+      else if (isBadData(e)) refuse(op, e.message ?? '');
+      else return onError(e, [op], retryOne);
+    }
+    return true;
+  }
+  patch({ problem: 'server' });
+  scheduleRetry();
+  return false;
+}
+
+async function sendOutbox() {
+  if (!client || useCloudStore.getState().phase !== 'ready' || outbox.size === 0) return;
+  patch({ syncing: true });
+  try {
+    const ops = [...outbox.values()].sort((a, b) => a.seq - b.seq);
+    for (const table of TABLE_ORDER) {
+      const ups = ops.filter(o => o.table === table && o.row);
+      for (let i = 0; i < ups.length; i += 500) {
+        const chunk = ups.slice(i, i + 500);
+        const { error } = await client.from(table).upsert(chunk.map(o => o.row!));
+        if (!error) { markDone(chunk); continue; }
+        const go = await onError(error, chunk, async op => (await client!.from(table).upsert(op.row!)).error);
+        if (!go) return;
+      }
+    }
+    for (const table of [...TABLE_ORDER].reverse()) {
+      const dels = ops.filter(o => o.table === table && !o.row);
+      for (let i = 0; i < dels.length; i += 200) {
+        const chunk = dels.slice(i, i + 200);
+        const { error } = await client.from(table).delete().in('id', chunk.map(o => o.id));
+        if (!error) { markDone(chunk); continue; }
+        const go = await onError(error, chunk, async op => (await client!.from(table).delete().eq('id', op.id)).error);
+        if (!go) return;
+      }
+    }
+    retryDelay = 0;
+    patch({ problem: undefined, lastSync: new Date().toISOString() });
+  } finally {
+    patch({ syncing: false });
+  }
+}
+
+// ── Loading ─────────────────────────────────────────────────────────────────
+let pullTimer: ReturnType<typeof setTimeout> | null = null;
+function schedulePull(ms: number) {
+  if (pullTimer) clearTimeout(pullTimer);
+  pullTimer = setTimeout(() => { pullTimer = null; void pull(); }, ms);
+}
+
+async function fetchAll(table: Table): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await client!.from(table).select('*').order('id').range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...(data as Row[]));
+    if (data.length < PAGE) return rows;
+  }
+}
+
+/** Reload the books from the database. Local changes not yet sent are sent first and never overwritten. */
+export async function pull(): Promise<void> {
+  if (!client || useCloudStore.getState().phase !== 'ready') return;
+  if (outbox.size) {
+    await flush();
+    if (outbox.size) return;
+  }
+  const version = localVersion;
+  patch({ syncing: true });
+  let tables: Row[][];
+  try {
+    tables = await Promise.all(ALL_TABLES.map(fetchAll));
+  } catch (e) {
+    const err = e as DbError;
+    if (isAuthLost(err)) { stopLive(); patch({ phase: 'signed-out' }); }
+    else patch({ problem: isNetwork(err) ? 'network' : 'server' });
+    return;
+  } finally {
+    patch({ syncing: false });
+  }
+  if (version !== localVersion || outbox.size) { schedulePull(500); return; }   // edited meanwhile: try again after it is sent
+  const [settingsRows, ...lists] = tables;
+  const next: Partial<Record<Collection, unknown[]>> & { settings?: ReturnType<typeof settingsFromRow> } = {};
+  COLLECTIONS.forEach((c, i) => { next[c] = lists[i].map(FROM_ROW[c]); });
+  const settings = settingsFromRow(settingsRows[0], DEFAULT_SETTINGS);
+  if (settings) next.settings = settings;
+  applyingRemote = true;
+  try { useLedgerStore.setState(next as never); } finally { applyingRemote = false; }
+  if (!settings) enqueue('ledger_settings', 'main', settingsToRow(useLedgerStore.getState().settings));
+  lastPull = Date.now();
+  patch({ problem: undefined, lastSync: new Date().toISOString() });
+}
+
+/** Make the database hold exactly what this browser holds (used after restoring a backup). */
+async function replaceDatabase() {
+  enqueueAll(true);
+  await flush();
+  if (outbox.size) return;                 // try again next time; the flag stays
+  const s = useLedgerStore.getState();
+  try {
+    for (const c of COLLECTIONS) {
+      const keep = new Set(s[c].map(x => x.id));
+      const remote = await fetchAll(TABLE_OF[c]);
+      for (const r of remote) if (!keep.has(String(r.id))) enqueue(TABLE_OF[c], String(r.id), null);
+    }
+  } catch { return; }
+  await flush();
+  if (!outbox.size) {
+    localStorage.removeItem(REPLACE_KEY);
+    localStorage.setItem(SYNCED_KEY, projectUrl);
+  }
+}
+
+// ── Change history (audit log) ──────────────────────────────────────────────
+export interface HistoryEntry { at: string; action: 'insert' | 'update' | 'delete'; actor_email: string | null; old_row: Row | null; new_row: Row | null }
+export async function fetchHistory(table: Table, rowId: string): Promise<HistoryEntry[] | null> {
+  if (!client || useCloudStore.getState().phase !== 'ready') return null;
+  const { data, error } = await client.from('ledger_audit').select('at, action, actor_email, old_row, new_row')
+    .eq('tbl', table).eq('row_id', rowId).order('id', { ascending: false }).limit(30);
+  return error ? null : (data as HistoryEntry[]);
+}

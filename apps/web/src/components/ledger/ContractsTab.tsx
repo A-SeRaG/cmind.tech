@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/authStore';
-import { useLedgerStore, type Contract } from '@/store/ledgerStore';
+import { useLedgerStore, type Contract, type Txn } from '@/store/ledgerStore';
 import { useSchoolStore } from '@/store/schoolStore';
 import { useAccountStore } from '@/store/accountStore';
 import { contractStatus } from '@/lib/ledger';
 import { useLedgerText } from '@/lib/ledgerLabels';
 import { useMoney } from '@/lib/scheduleLabels';
 import { todayIso } from '@/lib/tasks';
+import { SettleDialog } from './SettleDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,12 +28,13 @@ export function ContractsTab() {
   const { t } = useTranslation();
   const money = useMoney();
   const L = useLedgerText();
-  const { txns, contracts, visits, removeContract, settle } = useLedgerStore();
+  const { txns, contracts, visits, removeContract } = useLedgerStore();
   const accounts = useAccountStore(s => s.accounts);
   const [editing, setEditing] = useState<Contract | 'new' | null>(null);
   const [splitting, setSplitting] = useState<Contract | null>(null);
   const [deleting, setDeleting] = useState<Contract | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [paying, setPaying] = useState<Txn | null>(null);
 
   const instructorsAt = (c: Contract) => {
     if (!c.schoolId) return [];
@@ -107,7 +109,7 @@ export function ContractsTab() {
                           <span className="tabular-nums">{money(x.amount)}</span>
                           {x.status === 'paid'
                             ? <span className="text-xs text-primary w-24 text-end">{t('ledger.paid')}</span>
-                            : <Button size="sm" variant="ghost" className="h-7 w-24" onClick={() => { settle(x.id, todayIso()); toast.success(t('ledger.settled')); }}><Check className="w-3.5 h-3.5 me-1" />{t('ledger.settle')}</Button>}
+                            : <Button size="sm" variant="ghost" className="h-7 w-24" onClick={() => setPaying(x)}><Check className="w-3.5 h-3.5 me-1" />{t('ledger.settle')}</Button>}
                         </li>
                       ))}
                     </ul>
@@ -118,6 +120,7 @@ export function ContractsTab() {
           })}
         </div>
       )}
+      <SettleDialog txn={paying} onClose={() => setPaying(null)} />
       <Dialog open={editing !== null} onOpenChange={o => !o && setEditing(null)}>
         <DialogContent className="max-w-2xl">{editing !== null && <ContractForm value={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}</DialogContent>
       </Dialog>

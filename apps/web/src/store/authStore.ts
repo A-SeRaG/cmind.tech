@@ -23,10 +23,16 @@ export const useAuthStore = create<AuthState>()(
         set({ isLoading: true });
         const user = await useAccountStore.getState().verify(email, password);
         set(user ? { user, isAuthenticated: true, isLoading: false } : { isLoading: false });
+        // Admins also sign in to the company-books database with the same email and password, quietly.
+        // If that fails (different password, no database yet), Finance shows a Connect button.
+        if (user?.role === 'admin') void import('@/lib/cloud/ledgerSync').then(m => m.connect(email, password)).catch(() => {});
         return !!user;
       },
 
-      logout: () => set({ user: null, isAuthenticated: false }),
+      logout: () => {
+        void import('@/lib/cloud/ledgerSync').then(m => m.onLogout()).catch(() => {});
+        set({ user: null, isAuthenticated: false });
+      },
 
       setUser: (user) => set({ user, isAuthenticated: !!user }),
     }),

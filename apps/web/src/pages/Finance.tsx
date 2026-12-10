@@ -12,6 +12,8 @@ import { FundsTab } from '@/components/ledger/FundsTab';
 import { PnlTab } from '@/components/ledger/PnlTab';
 import { CashFlowTab } from '@/components/ledger/CashFlowTab';
 import { SettingsTab } from '@/components/ledger/SettingsTab';
+import { CloudStatus } from '@/components/ledger/CloudStatus';
+import { ExcelButton } from '@/components/ledger/ExcelButton';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -35,8 +37,12 @@ export function Finance() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2"><Landmark className="w-7 h-7 text-primary" />{t('ledger.title', { name: settings.companyName })}</h1>
           <p className="text-muted-foreground mt-1">{t('ledger.subtitle')}</p>
+          <div className="mt-3"><CloudStatus /></div>
         </div>
-        <Button onClick={() => setAdding(true)}><Plus className="w-4 h-4 me-2" />{t('ledger.newTxn')}</Button>
+        <div className="flex flex-wrap gap-2">
+          <ExcelButton />
+          <Button onClick={() => setAdding(true)}><Plus className="w-4 h-4 me-2" />{t('ledger.newTxn')}</Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3 stagger">

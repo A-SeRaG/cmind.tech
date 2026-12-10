@@ -102,6 +102,34 @@ npx supabase db push          # applies migrations/
 psql "$STAGING_DB_URL" -f supabase/seed.sql
 ```
 
+## Company books (Finance page)
+
+`migrations/20261210000010_ledger.sql` is self-contained and safe to run more than once, so it can be pasted into the
+Supabase SQL editor on its own. It only creates `ledger_*` tables and never touches other apps' tables in the same project.
+
+| Table | Holds |
+|---|---|
+| `ledger_txns` | Every income and expense: name, description, amount, dates, status, who paid, who received, where, receipt no., part-payment link |
+| `ledger_contracts`, `ledger_visits`, `ledger_payouts`, `ledger_transfers`, `ledger_settings` | School contracts, instructor attendance and payments, fund transfers, settings |
+| `ledger_audit` | Every insert, edit and delete with who and when (written by a trigger, read-only for admins) |
+| `ledger_admins` | Who may open the books, by Supabase user id |
+
+- Row level security: only users in `ledger_admins` can read or write. Signed-in non-admins and anonymous visitors get nothing.
+- Access is by user id, not email, so a later sign-up with the same email gets nothing.
+- A paid entry must have a payment date; amounts must be positive (enforced in SQL).
+- Live updates: the tables are added to `supabase_realtime`, so two admins see each other's changes.
+
+### Turning it on
+
+1. Authentication → Users → Add user: `hr@cmind.tech` (tick "Auto confirm"). Use the same password as the LMS admin so the
+   LMS signs in to the database automatically; otherwise use Finance → Connect.
+2. SQL editor → paste `migrations/20261210000010_ledger.sql` → Run. To add another admin later, create the user, add the
+   email to the list at the end of the file and run it again.
+3. Project Settings → API → copy the **anon / publishable** key into `apps/web/public/config.json` (`supabaseAnonKey`).
+   Never the service-role key: the app refuses to start with one.
+
+The app keeps an outbox in the browser, so nothing is lost if the internet drops; it sends the changes when it can.
+
 ## Rules for future migrations
 
 - Every new table: `school_id` if school-scoped, `enable row level security`, explicit policies, and a test.

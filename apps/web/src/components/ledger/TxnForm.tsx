@@ -11,11 +11,12 @@ import { todayIso } from '@/lib/tasks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/ui/native-select';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 
-export type TxnPreset = Partial<Pick<Txn, 'type' | 'amount' | 'category' | 'note' | 'status' | 'contractId' | 'schoolId'>>;
+export type TxnPreset = Partial<Pick<Txn, 'type' | 'amount' | 'category' | 'note' | 'status' | 'contractId' | 'schoolId' | 'title' | 'paidBy' | 'paidTo'>>;
 
 /** Add or edit an income or expense entry, paid now or still due. */
 export function TxnForm({ value, preset, onDone }: { value?: Txn | null; preset?: TxnPreset; onDone: () => void }) {
@@ -36,6 +37,12 @@ export function TxnForm({ value, preset, onDone }: { value?: Txn | null; preset?
   const [contractId, setContractId] = useState(start.contractId ?? '');
   const [schoolId, setSchoolId] = useState(start.schoolId ?? '');
   const [note, setNote] = useState(start.note ?? '');
+  const [title, setTitle] = useState(start.title ?? (value ? L.cat(value.category) : ''));
+  const [description, setDescription] = useState(value?.description ?? '');
+  const [paidBy, setPaidBy] = useState(start.paidBy ?? '');
+  const [paidTo, setPaidTo] = useState(start.paidTo ?? '');
+  const [place, setPlace] = useState(value?.place ?? '');
+  const [reference, setReference] = useState(value?.reference ?? '');
   const [error, setError] = useState('');
 
   const outCats = [...settings.groups.direct, ...settings.groups.operating, ...settings.groups.asset];
@@ -48,15 +55,18 @@ export function TxnForm({ value, preset, onDone }: { value?: Txn | null; preset?
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!title.trim()) { setError(t('ledger.errTitle')); document.getElementById('lx-title')?.focus(); return; }
     if (!(value_ > 0)) { setError(t('ledger.errAmount')); document.getElementById('lx-amount')?.focus(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setError(t('ledger.errDate')); return; }
     const c = contracts.find(x => x.id === contractId);
     const data = {
       type, amount: value_, date, status, paidDate: status === 'paid' ? paidDate || date : undefined, category: cat, method,
       contractId: contractId || undefined, schoolId: c?.schoolId || schoolId || undefined, note: note.trim(),
+      title: title.trim(), description: description.trim(), paidBy: paidBy.trim(), paidTo: paidTo.trim(),
+      place: status === 'paid' ? place.trim() : '', reference: status === 'paid' ? reference.trim() : '',
     };
-    if (value) { updateTxn(value.id, data); toast.success(t('accounts.saved')); }
-    else { addTxn({ ...data, createdBy: user.id }); toast.success(t(type === 'in' ? 'ledger.addedIn' : 'ledger.addedOut', { amount: money(value_) })); }
+    if (value) { updateTxn(value.id, { ...data, ...(value.status === 'due' && status === 'paid' ? { settledBy: user.id, settledAt: new Date().toISOString() } : {}) }); toast.success(t('accounts.saved')); }
+    else { addTxn({ ...data, createdBy: user.id, ...(status === 'paid' ? { settledBy: user.id, settledAt: new Date().toISOString() } : {}) }); toast.success(t(type === 'in' ? 'ledger.addedIn' : 'ledger.addedOut', { amount: money(value_) })); }
     onDone();
   };
 
@@ -75,9 +85,18 @@ export function TxnForm({ value, preset, onDone }: { value?: Txn | null; preset?
             </button>
           ))}
         </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="lx-title">{t('ledger.titleField')}</Label>
+          <Input id="lx-title" value={title} onChange={e => { setTitle(e.target.value); setError(''); }} autoComplete="off" autoFocus={!value}
+            placeholder={t(type === 'in' ? 'ledger.titlePhIn' : 'ledger.titlePhOut')} aria-invalid={!!error && !title.trim()} />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="lx-desc">{t('ledger.description')}</Label>
+          <Textarea id="lx-desc" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder={t('ledger.descriptionPh')} />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="lx-amount">{t('ledger.amount')}</Label>
-          <Input id="lx-amount" type="number" min={0} step="0.01" inputMode="decimal" dir="ltr" value={amount} autoFocus
+          <Input id="lx-amount" type="number" min={0} step="0.01" inputMode="decimal" dir="ltr" value={amount}
             onChange={e => { setAmount(e.target.value); setError(''); }} aria-invalid={!!error} aria-describedby={error ? 'lx-err' : undefined} />
         </div>
         <div className="space-y-1.5">
@@ -116,6 +135,26 @@ export function TxnForm({ value, preset, onDone }: { value?: Txn | null; preset?
             {settings.methods.map(m => <option key={m} value={m}>{L.method(m)}</option>)}
           </NativeSelect>
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="lx-by">{t('ledger.paidBy')}</Label>
+          <Input id="lx-by" value={paidBy} onChange={e => setPaidBy(e.target.value)} autoComplete="off" placeholder={t(type === 'in' ? 'ledger.paidByPhIn' : 'ledger.paidByPhOut')} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="lx-to">{t('ledger.paidTo')}</Label>
+          <Input id="lx-to" value={paidTo} onChange={e => setPaidTo(e.target.value)} autoComplete="off" placeholder={t(type === 'in' ? 'ledger.paidToPhIn' : 'ledger.paidToPhOut')} />
+        </div>
+        {status === 'paid' && (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="lx-place">{t('ledger.place')}</Label>
+              <Input id="lx-place" value={place} onChange={e => setPlace(e.target.value)} autoComplete="off" placeholder={t('ledger.placePh')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lx-ref">{t('ledger.reference')}</Label>
+              <Input id="lx-ref" value={reference} onChange={e => setReference(e.target.value)} autoComplete="off" dir="auto" placeholder={t('ledger.referencePh')} />
+            </div>
+          </>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor="lx-contract">{t('ledger.contract')}</Label>
           <NativeSelect id="lx-contract" value={contractId} onChange={e => setContractId(e.target.value)}>

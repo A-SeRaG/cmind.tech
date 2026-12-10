@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { useAccountStore } from '@/store/accountStore';
+import { useSchoolStore } from '@/store/schoolStore';
 
 /**
  * CMind company ledger (finance), modelled on the CMind Finance app:
@@ -28,9 +30,31 @@ export interface Txn {
   contractId?: string;
   schoolId?: string;
   payoutId?: string;             // created by an instructor payout
+  title?: string;                // short name: "Internet - December"
+  description?: string;          // what it was for
+  paidBy?: string;               // who paid (a school, a parent, or one of us for an expense)
+  paidTo?: string;               // who received it (supplier, instructor, CMind)
+  place?: string;                // where it was paid: branch, office, account
+  reference?: string;            // receipt, invoice or transfer number
+  schoolName?: string;           // school name when recorded, so it still shows on another device
+  parentId?: string;             // a part-payment taken out of this due entry
+  settledBy?: string;            // LMS user who recorded the payment
+  settledAt?: string;
   note: string;
   createdBy: string;
   createdAt: string;
+}
+
+/** What is recorded when a due entry is paid. A smaller amount pays part of it and leaves the rest due. */
+export interface Settlement {
+  amount?: number;
+  paidDate: string;
+  method?: string;
+  paidBy?: string;
+  paidTo?: string;
+  place?: string;
+  reference?: string;
+  note?: string;
 }
 
 export interface Contract {
@@ -51,6 +75,7 @@ export interface Contract {
 export interface Visit {
   id: string;
   teacherId: string;
+  teacherName?: string;          // kept so the name still shows on another device
   schoolId: string;
   date: string;
   days: 1 | 0.5;
@@ -60,6 +85,7 @@ export interface Visit {
 export interface Payout {
   id: string;
   teacherId: string;
+  teacherName?: string;
   month: string;                 // "YYYY-MM"
   amount: number;
   perSchool: Record<string, number>;
@@ -117,7 +143,8 @@ interface LedgerState {
   updateTxn: (id: string, patch: Partial<Omit<Txn, 'id' | 'createdAt' | 'payoutId'>>) => void;
   /** Refuses (false) for entries created by a payout: remove the payout instead. */
   removeTxn: (id: string) => boolean;
-  settle: (id: string, paidDate: string, method?: string) => void;
+  /** Record a payment on a due entry: full, or part of it (the rest stays due). Returns the paid entry's id. */
+  settle: (id: string, payment: Settlement, by: string) => string | null;
 
   addContract: (c: Omit<Contract, 'id' | 'createdAt'>) => Contract;
   updateContract: (id: string, patch: Partial<Omit<Contract, 'id' | 'createdAt'>>) => void;
@@ -135,6 +162,10 @@ interface LedgerState {
   addTransfer: (t: Omit<FundTransfer, 'id'>) => void;
   removeTransfer: (id: string) => void;
 }
+
+const teacherName = (id: string) => useAccountStore.getState().accounts.find(a => a.id === id)?.name ?? '';
+const schoolName = (id?: string) => (id ? useSchoolStore.getState().schools.find(s => s.id === id)?.name ?? '' : '');
+const clean = (v?: string) => (v ?? '').trim();
 
 const addMonths = (iso: string, n: number) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -159,6 +190,7 @@ export const useLedgerStore = create<LedgerState>()(
         const t: Txn = {
           ...data, amount: round2(Math.abs(data.amount)), id: uid('txn'), createdAt: now(),
           paidDate: data.status === 'paid' ? data.paidDate || data.date : undefined,
+          schoolName: data.schoolName || schoolName(data.schoolId) || undefined,
         };
         set(s => ({ txns: [...s.txns, t] }));
         return t;
@@ -168,19 +200,40 @@ export const useLedgerStore = create<LedgerState>()(
           if (t.id !== id) return t;
           const next = { ...t, ...patch };
           if (patch.amount !== undefined) next.amount = round2(Math.abs(patch.amount));
+          if (patch.schoolId !== undefined) next.schoolName = schoolName(patch.schoolId) || next.schoolName;
           if (next.status === 'due') next.paidDate = undefined;
           else if (!next.paidDate) next.paidDate = next.date;
           return next;
         }),
       })),
       removeTxn: (id) => {
-        if (get().txns.find(t => t.id === id)?.payoutId) return false;
-        set(s => ({ txns: s.txns.filter(t => t.id !== id) }));
+        const t = get().txns.find(x => x.id === id);
+        if (!t || t.payoutId) return false;
+        // Removing a part-payment puts that amount back on the entry it was taken from, if that is still due.
+        set(s => ({
+          txns: s.txns.filter(x => x.id !== id).map(x => (x.id === t.parentId && x.status === 'due' && t.status === 'paid' ? { ...x, amount: round2(x.amount + t.amount) } : x)),
+        }));
         return true;
       },
-      settle: (id, paidDate, method) => set(s => ({
-        txns: s.txns.map(t => (t.id === id ? { ...t, status: 'paid', paidDate, method: method || t.method } : t)),
-      })),
+      settle: (id, p, by) => {
+        const t = get().txns.find(x => x.id === id);
+        if (!t || t.status !== 'due') return null;
+        const pay = p.amount === undefined ? t.amount : round2(Math.abs(p.amount));
+        if (!(pay > 0) || pay > t.amount) return null;
+        const details: Partial<Txn> = {
+          status: 'paid', paidDate: p.paidDate, method: p.method || t.method,
+          paidBy: clean(p.paidBy) || t.paidBy, paidTo: clean(p.paidTo) || t.paidTo,
+          place: clean(p.place), reference: clean(p.reference), settledBy: by, settledAt: now(),
+        };
+        if (p.note?.trim()) details.note = [t.note, p.note.trim()].filter(Boolean).join(' · ');
+        if (pay === t.amount) {
+          set(s => ({ txns: s.txns.map(x => (x.id === id ? { ...x, ...details } : x)) }));
+          return id;
+        }
+        const part: Txn = { ...t, ...details, id: uid('txn'), amount: pay, parentId: t.id, createdAt: now() };
+        set(s => ({ txns: [...s.txns.map(x => (x.id === id ? { ...x, amount: round2(x.amount - pay) } : x)), part] }));
+        return part.id;
+      },
 
       addContract: (data) => {
         const c: Contract = { ...data, value: round2(Math.abs(data.value)), id: uid('con'), createdAt: now() };
@@ -202,7 +255,8 @@ export const useLedgerStore = create<LedgerState>()(
           id: uid('txn'), type: 'in', status: 'due', category: 'school_contract', method: 'bank_transfer',
           amount: i === count - 1 ? round2(total - each * (count - 1)) : each,
           date: addMonths(first, i), contractId, schoolId: c.schoolId,
-          note: `${c.school} · ${i + 1}/${count}`, createdBy, createdAt: now(),
+          title: `${c.school} · ${i + 1}/${count}`, schoolName: c.school, paidBy: c.school,
+          note: '', createdBy, createdAt: now(),
         }));
         set(s => ({ txns: [...s.txns, ...items] }));
         return items.length;
@@ -210,7 +264,8 @@ export const useLedgerStore = create<LedgerState>()(
 
       addVisits: (list) => {
         const existing = new Set(get().visits.map(v => `${v.teacherId}|${v.schoolId}|${v.date}`));
-        const fresh = list.filter(v => !existing.has(`${v.teacherId}|${v.schoolId}|${v.date}`)).map(v => ({ ...v, id: uid('vis') }));
+        const fresh = list.filter(v => !existing.has(`${v.teacherId}|${v.schoolId}|${v.date}`))
+          .map(v => ({ ...v, teacherName: v.teacherName || teacherName(v.teacherId) || undefined, id: uid('vis') }));
         set(s => ({ visits: [...s.visits, ...fresh] }));
         return fresh.length;
       },
@@ -220,10 +275,16 @@ export const useLedgerStore = create<LedgerState>()(
         const id = uid('pay');
         const txns: Txn[] = Object.entries(data.perSchool).filter(([, amt]) => amt > 0).map(([schoolId, amt]) => ({
           id: uid('txn'), type: 'out', status: 'paid', category: 'trainer_wages', method, amount: round2(amt),
-          date: data.date, paidDate: data.date, schoolId, contractId: contractFor(schoolId), payoutId: id,
+          date: data.date, paidDate: data.date, schoolId, schoolName: schoolName(schoolId) || undefined,
+          contractId: contractFor(schoolId), payoutId: id,
+          title: `${data.teacherName || teacherName(data.teacherId)} · ${data.month}`.replace(/^ · /, ''),
+          paidTo: data.teacherName || teacherName(data.teacherId), settledBy: createdBy, settledAt: now(),
           note: `${data.month}`, createdBy, createdAt: now(),
         }));
-        const payout: Payout = { ...data, amount: round2(data.amount), id, txnIds: txns.map(t => t.id), createdAt: now() };
+        const payout: Payout = {
+          ...data, teacherName: data.teacherName || teacherName(data.teacherId) || undefined,
+          amount: round2(data.amount), id, txnIds: txns.map(t => t.id), createdAt: now(),
+        };
         set(s => ({ payouts: [...s.payouts, payout], txns: [...s.txns, ...txns] }));
         return payout;
       },
