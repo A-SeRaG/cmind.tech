@@ -1146,11 +1146,13 @@
     "connected": "Connected. The books are saved in the database.",
     "connectedOffline": "Signed in, but there's no internet. Changes will save when it's back.",
     "err": {
-      "bad-login": "Wrong email or password.",
+      "bad-login": "Supabase says the email or password is wrong. Check that the user exists in this project (ppxwcrhibzoygdywejlv) under Authentication → Users, or reset its password there.",
       "no-access": "That account exists but isn't allowed to open the books. Add it in the setup file and run it again.",
       "not-setup": "The books tables don't exist yet. Run the setup file in Supabase first.",
       "off": "The database isn't set up for this site yet.",
-      "network": "Couldn't reach the database. Check the internet connection."
+      "network": "Couldn't reach the database. Check the internet connection.",
+      "not-confirmed": "This user isn't confirmed yet. In Supabase: Authentication → Users → open hr@cmind.tech → Confirm user (or add it again with Auto confirm ticked).",
+      "other": "The database refused the sign-in."
     },
     "connectTitle": "Connect to the database",
     "connectText": "Sign in with the Supabase account that is allowed to open the books (usually the same email and password as the admin account).",
