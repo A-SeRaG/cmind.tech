@@ -19,7 +19,7 @@ import {
  */
 
 export type Phase = 'loading' | 'off' | 'signed-out' | 'not-setup' | 'no-access' | 'ready';
-export type ConnectResult = 'ok' | 'bad-login' | 'no-access' | 'not-setup' | 'off' | 'network';
+export type ConnectResult = 'ok' | 'bad-login' | 'not-confirmed' | 'other' | 'no-access' | 'not-setup' | 'off' | 'network';
 export interface Refused { key: string; table: Table; id: string; message: string }
 
 interface CloudState {
@@ -177,18 +177,25 @@ function stopLive() {
 }
 
 /** Sign in to the database. Called by the Connect dialog and, quietly, when an admin logs in to the LMS. */
-export async function connect(email: string, password: string): Promise<ConnectResult> {
+export async function connect(email: string, password: string): Promise<{ result: ConnectResult; detail?: string }> {
   const c = await getClient();
-  if (!c) { patch({ phase: 'off' }); return 'off'; }
+  if (!c) { patch({ phase: 'off' }); return { result: 'off' }; }
   const { error } = await c.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) return isNetwork(error) ? 'network' : 'bad-login';
+  if (error) {
+    const code = (error as { code?: string }).code ?? '';
+    console.warn('[cmind] database sign-in failed:', error.status, code, error.message);
+    if (isNetwork(error) || error.status === 0) return { result: 'network', detail: error.message };
+    if (code === 'invalid_credentials' || /invalid login credentials/i.test(error.message)) return { result: 'bad-login' };
+    if (code === 'email_not_confirmed' || /not confirmed/i.test(error.message)) return { result: 'not-confirmed' };
+    return { result: 'other', detail: [error.status, code, error.message].filter(Boolean).join(' · ') };
+  }
   patch({ email: email.trim().toLowerCase() });
   const access = await checkAccess();
-  if (access === 'ok') { await begin(); return 'ok'; }
-  if (access === 'network') { await begin(true); return 'network'; }
+  if (access === 'ok') { await begin(); return { result: 'ok' }; }
+  if (access === 'network') { await begin(true); return { result: 'network' }; }
   await c.auth.signOut();
   patch({ phase: access });
-  return access;
+  return { result: access };
 }
 
 /** Sign out of the database only (the LMS session stays). */

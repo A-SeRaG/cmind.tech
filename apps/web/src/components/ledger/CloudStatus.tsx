@@ -88,11 +88,11 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     if (!email.trim() || !password) { setError(t('cloud.errFill')); return; }
     setBusy(true);
-    const r = await connect(email, password);
+    const { result: r, detail } = await connect(email, password);
     setBusy(false);
     if (r === 'ok') { toast.success(t('cloud.connected')); onDone(); return; }
     if (r === 'network') { toast.warning(t('cloud.connectedOffline')); onDone(); return; }
-    setError(t(`cloud.err.${r}`));
+    setError(`${t(`cloud.err.${r}`)}${detail && r === 'other' ? ` (${detail})` : ''}`);
   };
 
   return (
@@ -103,11 +103,11 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
       </DialogHeader>
       <div className="grid gap-4 py-4">
         <div className="space-y-1.5">
-          <Label htmlFor="cl-email">{t('auth.email')}</Label>
+          <Label htmlFor="cl-email">{t('common.email')}</Label>
           <Input id="cl-email" type="email" dir="ltr" autoComplete="username" value={email} onChange={e => { setEmail(e.target.value); setError(''); }} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="cl-pass">{t('auth.password')}</Label>
+          <Label htmlFor="cl-pass">{t('common.password')}</Label>
           <Input id="cl-pass" type="password" dir="ltr" autoComplete="current-password" value={password} autoFocus onChange={e => { setPassword(e.target.value); setError(''); }} />
         </div>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
