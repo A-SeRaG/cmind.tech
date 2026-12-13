@@ -1146,7 +1146,7 @@
     "connected": "Connected. The books are saved in the database.",
     "connectedOffline": "Signed in, but there's no internet. Changes will save when it's back.",
     "err": {
-      "bad-login": "Supabase says the email or password is wrong. Check that the user exists in this project (ppxwcrhibzoygdywejlv) under Authentication → Users, or reset its password there.",
+      "bad-login": "Supabase says the email or password is wrong. Check that the user exists in this project (gvdxyfbkbqsvwoufmqbp) under Authentication → Users, or reset its password there.",
       "no-access": "That account exists but isn't allowed to open the books. Add it in the setup file and run it again.",
       "not-setup": "The books tables don't exist yet. Run the setup file in Supabase first.",
       "off": "The database isn't set up for this site yet.",
