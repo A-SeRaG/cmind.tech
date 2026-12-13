@@ -7,14 +7,14 @@ import type { Contract, FundTransfer, LedgerSettings, Payout, Txn, Visit } from 
 
 export type Row = Record<string, unknown>;
 export type Collection = 'txns' | 'contracts' | 'visits' | 'payouts' | 'transfers';
-export type Table = 'ledger_txns' | 'ledger_contracts' | 'ledger_visits' | 'ledger_payouts' | 'ledger_transfers' | 'ledger_settings';
+export type Table = 'ledger_txns' | 'ledger_contracts' | 'ledger_visits' | 'ledger_payouts' | 'ledger_transfers' | 'ledger_settings' | 'lms_records';
 
 export const TABLE_OF: Record<Collection, Table> = {
   txns: 'ledger_txns', contracts: 'ledger_contracts', visits: 'ledger_visits', payouts: 'ledger_payouts', transfers: 'ledger_transfers',
 };
 export const COLLECTIONS = Object.keys(TABLE_OF) as Collection[];
 /** Write order: things others point at first. Deletes go in reverse. */
-export const TABLE_ORDER: Table[] = ['ledger_settings', 'ledger_contracts', 'ledger_payouts', 'ledger_txns', 'ledger_visits', 'ledger_transfers'];
+export const TABLE_ORDER: Table[] = ['lms_records', 'ledger_settings', 'ledger_contracts', 'ledger_payouts', 'ledger_txns', 'ledger_visits', 'ledger_transfers'];
 
 const s = (v: unknown) => (v == null ? '' : String(v));
 const opt = (v: unknown) => (v == null || v === '' ? undefined : String(v));

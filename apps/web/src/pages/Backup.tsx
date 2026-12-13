@@ -1,4 +1,4 @@
-import { OUTBOX_KEY, REPLACE_KEY } from '@/lib/cloud/ledgerSync';
+import { OUTBOX_KEY, REPLACE_KEY, useCloudStore } from '@/lib/cloud/ledgerSync';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -45,6 +45,7 @@ function SummaryList({ s }: { s: BackupSummary }) {
 
 export function Backup() {
   const { t } = useTranslation();
+  const cloudPhase = useCloudStore(c => c.phase);
   const { language } = useLanguageStore();
   const user = useAuthStore(s => s.user)!;
   const fmt = (iso: string) => new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
@@ -113,10 +114,17 @@ export function Backup() {
         <p className="text-muted-foreground mt-1 max-w-3xl">{t('backup.subtitle')}</p>
       </div>
 
-      <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm flex gap-3">
-        <TriangleAlert className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />
-        <p>{t('backup.browserWarning')}</p>
-      </div>
+      {cloudPhase === 'ready' ? (
+        <div className="rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm flex gap-3">
+          <ShieldCheck className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+          <p>{t('backup.inDatabase')}</p>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm flex gap-3">
+          <TriangleAlert className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />
+          <p>{t('backup.browserWarning')}</p>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
