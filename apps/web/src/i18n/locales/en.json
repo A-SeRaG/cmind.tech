@@ -1125,7 +1125,8 @@
     "reminderNever": "No backup has been downloaded yet. The LMS keeps data in this browser only.",
     "reminderDays_one": "Last backup was 1 day ago.",
     "reminderDays_other": "Last backup was {{count}} days ago.",
-    "backupNow": "Back up now"
+    "backupNow": "Back up now",
+    "inDatabase": "Everything in the LMS is saved in the database as soon as you change it: accounts, schools, timetables, pay, tasks, points, assignments and the company books. A backup file is an extra copy you keep yourself."
   },
   "cloud": {
     "title": "Database",
@@ -1157,7 +1158,7 @@
     "connectTitle": "Connect to the database",
     "connectText": "Sign in with the Supabase account that is allowed to open the books (usually the same email and password as the admin account).",
     "offHelp": "The database key isn't set yet, so the books are kept in this browser only. Download the Excel file or a backup regularly until it's set.",
-    "help": "Every entry is saved to the Supabase database as soon as you record it, and every change is logged with who made it and when. If the internet drops, changes wait in this browser and are sent automatically.",
+    "help": "Every change in the LMS is saved to the Supabase database as soon as you make it, and logged with who made it and when. If the internet drops, changes wait in this browser and are sent automatically.",
     "account": "Account",
     "waiting": "Changes waiting",
     "lastSync": "Last synced",

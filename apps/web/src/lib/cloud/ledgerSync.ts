@@ -1,6 +1,13 @@
 import { create } from 'zustand';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_SETTINGS, useLedgerStore } from '@/store/ledgerStore';
+import { useAccountStore } from '@/store/accountStore';
+import { useSchoolStore } from '@/store/schoolStore';
+import { usePayStore } from '@/store/payStore';
+import { useTaskStore } from '@/store/taskStore';
+import { useGamificationStore } from '@/store/gamificationStore';
+import { useDataStore } from '@/store/dataStore';
+import { diffSlice, rowsToSlices, sliceToRows, type Slice } from './stateRows';
 import { loadCloudConfig } from './config';
 import {
   COLLECTIONS, FROM_ROW, TABLE_OF, TABLE_ORDER, TO_ROW, diffById, settingsFromRow, settingsToRow,
@@ -8,7 +15,9 @@ import {
 } from './ledgerRows';
 
 /**
- * Keeps the company books in the Supabase database.
+ * Keeps the LMS in the Supabase database: the company books (ledger_* tables) and everything
+ * else the app saves (accounts, schools, timetables, pay, tasks, points, curriculum, assignments,
+ * news, messages, submissions → lms_records, one row per record).
  *
  * - Every change in the app goes into an outbox saved in this browser, then to the database.
  *   If the internet drops or the tab closes, nothing is lost: the outbox is sent on the next chance.
@@ -34,10 +43,25 @@ interface CloudState {
 }
 
 export const OUTBOX_KEY = 'cmind-ledger-outbox';
-export const SYNCED_KEY = 'cmind-ledger-synced-with';
+export const SYNCED_KEY = 'cmind-sync-v2-with';   // v2: the whole LMS, not only the books
 export const REPLACE_KEY = 'cmind-ledger-replace';
 const REFUSED_KEY = 'cmind-ledger-refused';
-const ALL_TABLES: Table[] = ['ledger_settings', ...COLLECTIONS.map(c => TABLE_OF[c])];
+const ALL_TABLES: Table[] = ['lms_records', 'ledger_settings', ...COLLECTIONS.map(c => TABLE_OF[c])];
+
+// The other saved parts of the LMS. Not saved: login session, language, theme (per device).
+interface Persisted {
+  getState: () => unknown;
+  setState: (s: Slice) => void;
+  subscribe: (fn: (next: unknown, prev: unknown) => void) => () => void;
+  persist: { getOptions: () => { name?: string; partialize?: (s: never) => unknown }; hasHydrated: () => boolean; onFinishHydration: (fn: () => void) => () => void };
+}
+const STORES = [useAccountStore, useSchoolStore, usePayStore, useTaskStore, useGamificationStore, useDataStore] as unknown as Persisted[];
+const nameOf = (st: Persisted) => st.persist.getOptions().name!;
+const sliceOf = (st: Persisted, state: unknown): Slice => {
+  const part = st.persist.getOptions().partialize;
+  const raw = (part ? part(state as never) : state) as Slice;
+  return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v !== 'function'));
+};
 const PAGE = 1000;
 
 const readJson = <T,>(key: string, fallback: T): T => {
@@ -69,14 +93,17 @@ function enqueue(table: Table, id: string, row: Row | null) {
   saveOutbox();
   scheduleFlush(250);
 }
-/**
- * Queue every record this browser holds. Settings only when replacing (a restored backup): on a first
- * connect the database's settings win, so a fresh browser's default settings never overwrite real ones.
- */
-function enqueueAll(withSettings: boolean) {
+/** Every row this browser holds, per table. Settings only when asked (see below). */
+function localRows(withSettings: boolean): [Table, Row][] {
   const s = useLedgerStore.getState();
-  if (withSettings) enqueue('ledger_settings', 'main', settingsToRow(s.settings));
-  for (const c of COLLECTIONS) for (const x of s[c]) enqueue(TABLE_OF[c], x.id, TO_ROW[c](x));
+  const out: [Table, Row][] = [];
+  if (withSettings) out.push(['ledger_settings', settingsToRow(s.settings)]);
+  for (const c of COLLECTIONS) for (const x of s[c]) out.push([TABLE_OF[c], TO_ROW[c](x)]);
+  for (const st of STORES) for (const r of sliceToRows(nameOf(st), sliceOf(st, st.getState()))) out.push(['lms_records', r]);
+  return out;
+}
+function enqueueAll(withSettings: boolean) {
+  for (const [table, row] of localRows(withSettings)) enqueue(table, String(row.id), row);
 }
 
 // Every change in the books → outbox. Changes that came from the database are skipped.
@@ -92,6 +119,18 @@ const watch = () => useLedgerStore.subscribe((next, prev) => {
 });
 if (useLedgerStore.persist.hasHydrated()) watch();
 else useLedgerStore.persist.onFinishHydration(() => watch());
+
+// Every change anywhere else in the LMS → outbox.
+for (const st of STORES) {
+  const go = () => st.subscribe((next, prev) => {
+    if (applyingRemote) return;
+    const name = nameOf(st);
+    const { upserts, deletes } = diffSlice(name, sliceOf(st, prev), sliceOf(st, next));
+    for (const r of upserts) enqueue('lms_records', String(r.id), r);
+    for (const id of deletes) enqueue('lms_records', id, null);
+  });
+  if (st.persist.hasHydrated()) go(); else st.persist.onFinishHydration(go);
+}
 
 // ── Client ──────────────────────────────────────────────────────────────────
 let client: SupabaseClient | null = null;
@@ -152,8 +191,9 @@ async function begin(offline = false) {
   if (localStorage.getItem(REPLACE_KEY)) {
     await replaceDatabase();
   } else if (localStorage.getItem(SYNCED_KEY) !== projectUrl) {
-    enqueueAll(false);                   // first time on this database: upload what this browser has
-    localStorage.setItem(SYNCED_KEY, projectUrl);
+    // First time on this database: upload only what the database doesn't have yet,
+    // so an old copy in this browser never overwrites newer work done elsewhere.
+    if (await seedMissing()) localStorage.setItem(SYNCED_KEY, projectUrl);
   }
   await flush();
   await pull();
@@ -326,12 +366,12 @@ function schedulePull(ms: number) {
   pullTimer = setTimeout(() => { pullTimer = null; void pull(); }, ms);
 }
 
-async function fetchAll(table: Table): Promise<Row[]> {
+async function fetchAll(table: Table, columns = '*'): Promise<Row[]> {
   const rows: Row[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await client!.from(table).select('*').order('id').range(from, from + PAGE - 1);
+    const { data, error } = await client!.from(table).select(columns).order('id').range(from, from + PAGE - 1);
     if (error) throw error;
-    rows.push(...(data as Row[]));
+    rows.push(...(data as unknown as Row[]));
     if (data.length < PAGE) return rows;
   }
 }
@@ -347,7 +387,7 @@ export async function pull(): Promise<void> {
   patch({ syncing: true });
   let tables: Row[][];
   try {
-    tables = await Promise.all(ALL_TABLES.map(fetchAll));
+    tables = await Promise.all(ALL_TABLES.map(t => fetchAll(t)));
   } catch (e) {
     const err = e as DbError;
     if (isAuthLost(err)) { stopLive(); patch({ phase: 'signed-out' }); }
@@ -357,16 +397,37 @@ export async function pull(): Promise<void> {
     patch({ syncing: false });
   }
   if (version !== localVersion || outbox.size) { schedulePull(500); return; }   // edited meanwhile: try again after it is sent
-  const [settingsRows, ...lists] = tables;
+  const [recordRows, settingsRows, ...lists] = tables;
+  const slices = rowsToSlices(recordRows);
   const next: Partial<Record<Collection, unknown[]>> & { settings?: ReturnType<typeof settingsFromRow> } = {};
   COLLECTIONS.forEach((c, i) => { next[c] = lists[i].map(FROM_ROW[c]); });
   const settings = settingsFromRow(settingsRows[0], DEFAULT_SETTINGS);
   if (settings) next.settings = settings;
   applyingRemote = true;
-  try { useLedgerStore.setState(next as never); } finally { applyingRemote = false; }
+  try {
+    useLedgerStore.setState(next as never);
+    for (const st of STORES) {
+      const remote = slices[nameOf(st)];
+      if (remote && Object.keys(remote).length) st.setState(remote);
+    }
+  } finally { applyingRemote = false; }
   if (!settings) enqueue('ledger_settings', 'main', settingsToRow(useLedgerStore.getState().settings));
   lastPull = Date.now();
   patch({ problem: undefined, lastSync: new Date().toISOString() });
+}
+
+async function seedMissing(): Promise<boolean> {
+  try {
+    const remote = new Set<string>();
+    for (const table of ALL_TABLES) {
+      if (table === 'ledger_settings') continue;
+      for (const r of await fetchAll(table, 'id')) remote.add(`${table}:${String(r.id)}`);
+    }
+    for (const [table, row] of localRows(false)) if (!remote.has(`${table}:${String(row.id)}`)) enqueue(table, String(row.id), row);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Make the database hold exactly what this browser holds (used after restoring a backup). */
@@ -374,12 +435,11 @@ async function replaceDatabase() {
   enqueueAll(true);
   await flush();
   if (outbox.size) return;                 // try again next time; the flag stays
-  const s = useLedgerStore.getState();
+  const keep = new Set(localRows(true).map(([t, r]) => `${t}:${String(r.id)}`));
   try {
-    for (const c of COLLECTIONS) {
-      const keep = new Set(s[c].map(x => x.id));
-      const remote = await fetchAll(TABLE_OF[c]);
-      for (const r of remote) if (!keep.has(String(r.id))) enqueue(TABLE_OF[c], String(r.id), null);
+    for (const table of ALL_TABLES) {
+      if (table === 'ledger_settings') continue;
+      for (const r of await fetchAll(table, 'id')) if (!keep.has(`${table}:${String(r.id)}`)) enqueue(table, String(r.id), null);
     }
   } catch { return; }
   await flush();

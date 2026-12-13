@@ -107,3 +107,16 @@ test('nobody can edit or erase the audit log, not even an admin', async () => {
   await rejects('hr', `update ledger_audit set actor_email = 'x'`, [], '42501');
   await rejects('hr', `insert into ledger_audit (tbl, action) values ('x', 'insert')`, [], '42501');
 });
+
+test('the rest of the LMS (lms_records): admins only, audited, ids must match their parts', async () => {
+  await db.query(readFileSync(join(here, '..', 'migrations', '20261213000011_lms_records.sql'), 'utf8'));
+  const ins = `insert into lms_records (id, store, kind, rid, data) values ($1, 'cmind-schools-v1', 'schools', 's1', '{"id":"s1"}')`;
+  await as('hr', ins, ['cmind-schools-v1|schools|s1']);
+  assert.equal((await as('hr', 'select * from lms_records')).length, 1);
+  assert.equal((await as('teacher', 'select * from lms_records')).length, 0);
+  await rejects('teacher', ins, ['cmind-schools-v1|schools|s1'], '42501');
+  await rejects(null, 'select * from lms_records', [], '42501');
+  await rejects('hr', ins, ['wrong-id'], '23514');
+  const log = await as<{ action: string }>('hr', `select action from ledger_audit where tbl = 'lms_records'`);
+  assert.deepEqual(log.map(l => l.action), ['insert']);
+});
