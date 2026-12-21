@@ -67,7 +67,13 @@
     "schedule": "جدولي",
     "tasks": "المهام",
     "finance": "دفتر الحسابات",
-    "backup": "النسخ الاحتياطي"
+    "backup": "النسخ الاحتياطي",
+    "section": {
+      "ops": "العمليات والمالية",
+      "edu": "التعليم والمناهج",
+      "more": "الإعدادات وغيرها"
+    },
+    "main": "القائمة الرئيسية"
   },
   "dashboard": {
     "welcome": "أهلاً بك",
@@ -315,7 +321,13 @@
     "found_many": "{{count}} حسابًا",
     "found_other": "{{count}} حساب",
     "errSchool": "اختر مدرسة.",
-    "downloadCsv": "تنزيل CSV"
+    "downloadCsv": "تنزيل CSV",
+    "saveFailed": "تعذر حفظ الحساب. حاول مرة أخرى، ولو تكرر أعد تحميل الصفحة.",
+    "fixErrors": "لا يمكن الإنشاء بعد:",
+    "saving": "جاري الحفظ…",
+    "errSchool_teacher": "اختر مدرسة المعلم.",
+    "errSchool_student": "اختر مدرسة الطالب.",
+    "errSchool_school_admin": "اختر المدرسة التي يديرها هذا المسؤول."
   },
   "email": {
     "title": "منشئ الرسائل",
