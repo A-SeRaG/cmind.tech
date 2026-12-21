@@ -13,6 +13,7 @@ type Shape = 'list' | 'map' | 'value';
 
 const MARK = '__shape__';
 const VALUE = '__value__';
+export const MARK_RID = MARK;
 export const rowId = (store: string, kind: string, rid: string) => `${store}|${kind}|${rid}`;
 
 const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -83,10 +84,15 @@ export function rowsToSlices(rows: Row[]): Record<string, Slice> {
     for (const [kind, list] of Object.entries(kinds)) {
       const shape = list.find(r => r.rid === MARK)?.data as Shape | undefined;
       if (!shape) continue;
-      const items = list.filter(r => r.rid !== MARK);
-      if (shape === 'list') slice[kind] = items.sort((p, q) => Number(p.ord) - Number(q.ord)).map(r => r.data);
-      else if (shape === 'map') slice[kind] = Object.fromEntries(items.map(r => [String(r.rid), r.data]));
-      else slice[kind] = items.find(r => r.rid === VALUE)?.data ?? null;
+      // Only rows that belong to this shape: a stray "whole value" row next to a list (or the other
+      // way round) is ignored, so it can never show up as a broken extra item.
+      const items = list.filter(r => r.rid !== MARK && r.rid !== VALUE);
+      if (shape === 'list') {
+        slice[kind] = items
+          .filter(r => isPlain(r.data) && (r.data as { id?: unknown }).id === r.rid)
+          .sort((p, q) => Number(p.ord) - Number(q.ord)).map(r => r.data);
+      } else if (shape === 'map') slice[kind] = Object.fromEntries(items.map(r => [String(r.rid), r.data]));
+      else slice[kind] = list.find(r => r.rid === VALUE)?.data ?? null;
     }
     out[store] = slice;
   }

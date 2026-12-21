@@ -40,3 +40,9 @@ test('emptying a list and filling it again round-trips through the database', ()
 test('fields the database has never seen are left alone', () => {
   assert.deepEqual(rowsToSlices([{ id: `${S}|schools|a`, store: S, kind: 'schools', rid: 'a', ord: 0, data: a }]), { [S]: {} });
 });
+
+test('a stray whole-value row next to a list is ignored, not shown as a broken item', () => {
+  const rows = sliceToRows(S, { classes: [a, b] });
+  rows.push({ id: `${S}|classes|__value__`, store: S, kind: 'classes', rid: '__value__', ord: 0, data: [] });
+  assert.deepEqual(rowsToSlices(rows)[S].classes, [a, b]);
+});

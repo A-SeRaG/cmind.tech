@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { KeyRound } from 'lucide-react';
+import { Loader2, KeyRound } from 'lucide-react';
 import type { UserRole } from '@/types';
 import type { Issued } from './IssuedLogin';
 
@@ -40,7 +40,8 @@ export function AccountForm({ account, roles, schoolId, defaultRole, defaultClas
   const [name, setName] = useState(account?.name ?? '');
   const [email, setEmail] = useState(account?.email ?? '');
   const [role, setRole] = useState<ManagedRole>(account && account.role !== 'admin' ? account.role : defaultRole ?? roles[0]);
-  const [school, setSchool] = useState(schoolId ?? (account && account.role !== 'admin' ? account.schoolId : '') ?? '');
+  // With only one school there's nothing to choose: pick it.
+  const [school, setSchool] = useState(schoolId ?? (account ? (account.role !== 'admin' ? account.schoolId ?? '' : '') : schools.length === 1 ? schools[0].id : ''));
   const [classId, setClassId] = useState(account?.groupId ?? defaultClassId ?? '');
   const [password, setPassword] = useState(account ? '' : generatePassword());
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -54,10 +55,15 @@ export function AccountForm({ account, roles, schoolId, defaultRole, defaultClas
     if (!name.trim()) errs.name = t('accounts.errName');
     if (!EMAIL_RE.test(email.trim())) errs.email = t('accounts.errEmail');
     else if (emailTaken(email, account?.id)) errs.email = t('accounts.errTaken');
-    if (!isAdmin && !school) errs.school = t('accounts.errSchool');
+    if (!isAdmin && !school) errs.school = schools.length ? t(`accounts.errSchool_${role}`, { defaultValue: t('accounts.errSchool') }) : t('school.needSchoolFirst');
     if ((!account || password) && password.length < PASSWORD_MIN) errs.password = t('accounts.errPassword', { n: PASSWORD_MIN });
     setErrors(errs);
-    if (Object.keys(errs).length) { document.getElementById(`acc-${Object.keys(errs)[0]}`)?.focus(); return; }
+    if (Object.keys(errs).length) {
+      const first = document.getElementById(`acc-${Object.keys(errs)[0]}`);
+      first?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      first?.focus();
+      return;
+    }
 
     setSaving(true);
     try {
@@ -72,6 +78,9 @@ export function AccountForm({ account, roles, schoolId, defaultRole, defaultClas
         toast.success(t('accounts.created', { name: name.trim() }));
         onDone({ name: name.trim(), email: cleanEmail, role, password });
       }
+    } catch (e) {
+      console.error(e);
+      toast.error(t('accounts.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -143,9 +152,17 @@ export function AccountForm({ account, roles, schoolId, defaultRole, defaultClas
           {err('password')}
         </div>
       </div>
-      <DialogFooter>
+      {Object.keys(errors).length > 0 && (
+        <p role="alert" className="mt-4 rounded-lg border border-red-500/40 bg-red-500/5 px-3 py-2 text-sm text-red-600">
+          {t('accounts.fixErrors')} {Object.values(errors).join(' ')}
+        </p>
+      )}
+      <DialogFooter className="mt-4">
         <Button type="button" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
-        <Button type="submit" disabled={saving}>{account ? t('common.save') : t('common.create')}</Button>
+        <Button type="submit" disabled={saving} aria-busy={saving}>
+          {saving && <Loader2 className="w-4 h-4 me-2 animate-spin" aria-hidden />}
+          {saving ? t('accounts.saving') : account ? t('common.save') : t('common.create')}
+        </Button>
       </DialogFooter>
     </form>
   );

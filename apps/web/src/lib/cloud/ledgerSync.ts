@@ -7,7 +7,7 @@ import { usePayStore } from '@/store/payStore';
 import { useTaskStore } from '@/store/taskStore';
 import { useGamificationStore } from '@/store/gamificationStore';
 import { useDataStore } from '@/store/dataStore';
-import { diffSlice, rowsToSlices, sliceToRows, type Slice } from './stateRows';
+import { MARK_RID, diffSlice, rowId, rowsToSlices, sliceToRows, type Slice } from './stateRows';
 import { loadCloudConfig } from './config';
 import {
   COLLECTIONS, FROM_ROW, TABLE_OF, TABLE_ORDER, TO_ROW, diffById, settingsFromRow, settingsToRow,
@@ -423,7 +423,14 @@ async function seedMissing(): Promise<boolean> {
       if (table === 'ledger_settings') continue;
       for (const r of await fetchAll(table, 'id')) remote.add(`${table}:${String(r.id)}`);
     }
-    for (const [table, row] of localRows(false)) if (!remote.has(`${table}:${String(row.id)}`)) enqueue(table, String(row.id), row);
+    for (const [table, row] of localRows(false)) {
+      if (remote.has(`${table}:${String(row.id)}`)) continue;
+      // For the rest of the LMS, a field the database already holds belongs to the database:
+      // upload only fields it has never seen. Otherwise an empty or old list in a new browser
+      // would add stray rows or bring back records deleted on another computer.
+      if (table === 'lms_records' && remote.has(`lms_records:${rowId(String(row.store), String(row.kind), MARK_RID)}`)) continue;
+      enqueue(table, String(row.id), row);
+    }
     return true;
   } catch {
     return false;

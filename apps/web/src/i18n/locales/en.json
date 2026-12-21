@@ -67,7 +67,13 @@
     "schedule": "My schedule",
     "tasks": "Tasks",
     "finance": "Finance",
-    "backup": "Data & backup"
+    "backup": "Data & backup",
+    "section": {
+      "ops": "Operations & Finance",
+      "edu": "Education & Curriculum",
+      "more": "Settings & more"
+    },
+    "main": "Main menu"
   },
   "dashboard": {
     "welcome": "Welcome",
@@ -311,7 +317,13 @@
     "errTaken": "Another account already uses this email.",
     "errPassword": "Use at least {{n}} characters.",
     "errSchool": "Choose a school.",
-    "downloadCsv": "Download CSV"
+    "downloadCsv": "Download CSV",
+    "saveFailed": "Couldn't save the account. Try again; if it keeps failing, reload the page.",
+    "fixErrors": "Can't create yet:",
+    "saving": "Saving…",
+    "errSchool_teacher": "Choose the teacher's school.",
+    "errSchool_student": "Choose the student's school.",
+    "errSchool_school_admin": "Choose the school this admin runs."
   },
   "email": {
     "title": "Email builder",
