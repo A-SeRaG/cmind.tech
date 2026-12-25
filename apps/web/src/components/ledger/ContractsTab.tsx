@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/ui/hold-button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -19,7 +20,7 @@ import { Progress } from '@/components/ui/progress';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Check, ChevronDown, ChevronUp, Edit, FileSignature, Plus, Split, Trash2 } from 'lucide-react';
@@ -135,7 +136,7 @@ export function ContractsTab() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 text-white hover:bg-red-700" onClick={() => { if (deleting) { removeContract(deleting.id); toast.success(t('ledger.deleted')); } setDeleting(null); }}>{t('accounts.remove')}</AlertDialogAction>
+            <HoldButton onConfirm={() => { if (deleting) { removeContract(deleting.id); toast.success(t('ledger.deleted')); } setDeleting(null); }}>{t('accounts.remove')}</HoldButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

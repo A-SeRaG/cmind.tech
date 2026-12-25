@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { useLanguageStore } from '@/store/languageStore';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Login } from '@/pages/Login';
@@ -8,16 +8,16 @@ import { Assignments } from '@/pages/Assignments';
 import { Submissions } from '@/pages/Submissions';
 import { Chat } from '@/pages/Chat';
 import { News } from '@/pages/News';
-import { Users } from '@/pages/Users';
+
 import { Groups } from '@/pages/Groups';
 import { Profile } from '@/pages/Profile';
 import { Settings } from '@/pages/Settings';
 import { Tracks } from '@/pages/Tracks';
 import { TrackDetail } from '@/pages/TrackDetail';
 import { Achievements } from '@/pages/Achievements';
-import { PointsAdmin } from '@/pages/PointsAdmin';
-import { CurriculumAdmin } from '@/pages/CurriculumAdmin';
-import { EmailBuilder } from '@/pages/EmailBuilder';
+
+
+
 import { useAuthStore } from '@/store/authStore';
 import type { UserRole } from '@/types';
 import '@/store/schoolStore'; // starts class/account syncing
@@ -25,11 +25,21 @@ import '@/store/integrity'; // removes pay and tasks of deleted accounts
 import { initCloud } from '@/lib/cloud/ledgerSync';
 import { MySchedule } from '@/pages/MySchedule';
 import { Tasks } from '@/pages/Tasks';
-import { Finance } from '@/pages/Finance';
-import { Backup } from '@/pages/Backup';
-import { Schools } from '@/pages/Schools';
-import { SchoolDetail } from '@/pages/SchoolDetail';
+
+
+
+
 import { Toaster } from '@/components/ui/sonner';
+
+// Admin pages load when first opened (with a skeleton), so students and teachers download less.
+const Users = lazy(() => import('@/pages/Users').then(m => ({ default: m.Users })));
+const PointsAdmin = lazy(() => import('@/pages/PointsAdmin').then(m => ({ default: m.PointsAdmin })));
+const CurriculumAdmin = lazy(() => import('@/pages/CurriculumAdmin').then(m => ({ default: m.CurriculumAdmin })));
+const EmailBuilder = lazy(() => import('@/pages/EmailBuilder').then(m => ({ default: m.EmailBuilder })));
+const Finance = lazy(() => import('@/pages/Finance').then(m => ({ default: m.Finance })));
+const Backup = lazy(() => import('@/pages/Backup').then(m => ({ default: m.Backup })));
+const Schools = lazy(() => import('@/pages/Schools').then(m => ({ default: m.Schools })));
+const SchoolDetail = lazy(() => import('@/pages/SchoolDetail').then(m => ({ default: m.SchoolDetail })));
 
 // Protected Route component
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
