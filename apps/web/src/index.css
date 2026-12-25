@@ -111,8 +111,43 @@
 /* Dialogs, menus and toasts already animate via tailwindcss-animate; progress bars glide. */
 [data-slot="progress-indicator"] { transition: transform 300ms var(--ease-out); }
 
+/* Toggle squash: while pressed, the thumb stretches toward where it's going (like a finger pushing
+   a soft ball), then slides and settles. Transform only, anchored on the side it rests on. */
+.cm-switch-thumb { transform-origin: left center; transition: transform 220ms var(--ease-out); }
+[data-state="checked"] > .cm-switch-thumb { transform: translateX(14px); transform-origin: right center; }
+.cm-switch:active:not(:disabled) > .cm-switch-thumb { transform: scaleX(1.3); }
+.cm-switch:active:not(:disabled)[data-state="checked"] > .cm-switch-thumb { transform: translateX(14px) scaleX(1.3); }
+[dir="rtl"] .cm-switch-thumb { transform-origin: right center; }
+[dir="rtl"] [data-state="checked"] > .cm-switch-thumb { transform: translateX(-14px); transform-origin: left center; }
+[dir="rtl"] .cm-switch:active:not(:disabled)[data-state="checked"] > .cm-switch-thumb { transform: translateX(-14px) scaleX(1.3); }
+
+/* Hold to confirm: the fill grows at a steady pace while held (it's a timer, so linear), and
+   drains quickly when let go early. */
+.cm-hold-fill { transform: scaleX(0); transform-origin: left center; transition: transform 200ms var(--ease-out); }
+[dir="rtl"] .cm-hold-fill { transform-origin: right center; }
+.cm-hold[data-holding="true"] .cm-hold-fill { transform: scaleX(1); transition: transform var(--hold-ms, 900ms) linear; }
+.cm-hold[data-done="true"] .cm-hold-fill { transform: scaleX(1); transition: none; }
+
+/* Skeleton handoff: skeleton and content share one grid cell; the content fades up while the
+   skeleton fades out, so nothing jumps. */
+.cm-handoff { display: grid; }
+.cm-handoff > * { grid-area: 1 / 1; min-width: 0; }
+.cm-handoff-out { animation: cm-fade-out 200ms var(--ease-out) both; pointer-events: none; }
+.cm-handoff-in { animation: cm-enter 240ms var(--ease-out) both; }
+@keyframes cm-fade-out { to { opacity: 0; } }
+@keyframes cm-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+[data-slot="skeleton"] {
+  background-image: linear-gradient(90deg, transparent 0%, hsl(var(--foreground) / 0.06) 50%, transparent 100%);
+  background-size: 200% 100%; background-repeat: no-repeat; animation: cm-shimmer 1.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-enter, .stagger > *, .pop { animation: none; }
+  .cm-switch-thumb { transition: none; }
+  .cm-switch:active > .cm-switch-thumb { transform: none; }
+  .cm-switch:active[data-state="checked"] > .cm-switch-thumb { transform: translateX(14px); }
+  [dir="rtl"] .cm-switch:active[data-state="checked"] > .cm-switch-thumb { transform: translateX(-14px); }
+  .cm-handoff-out, .cm-handoff-in, [data-slot="skeleton"] { animation: none; }
   .lift, .lift:hover, .group:hover > .lift { transform: none; transition: none; }
   [data-slot="progress-indicator"] { transition: none; }
 }

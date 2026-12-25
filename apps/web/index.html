@@ -6,9 +6,32 @@
     <title>CMind LMS demo</title>
     <meta name="robots" content="noindex" />
     <link rel="icon" href="/assets/logo.png" type="image/png" />
+    <style>
+      /* Boot skeleton: shown while the app's code downloads, in the user's theme and direction,
+         shaped like the screen that will replace it (the app or the login card). React replaces it. */
+      html, body { margin: 0; }
+      .boot { --bg: #f4f8fa; --card: #fff; --line: #dfe9ee; --bar: #e6eef2; --shine: rgba(255,255,255,.7);
+        position: fixed; inset: 0; display: flex; background: var(--bg); font-family: system-ui, sans-serif; }
+      .dark .boot { --bg: #030b12; --card: #07141d; --line: #0f2531; --bar: #0f2230; --shine: rgba(255,255,255,.05); }
+      .boot-side { width: 256px; background: var(--card); border-inline-end: 1px solid var(--line); padding: 16px; box-sizing: border-box; }
+      .boot-main { flex: 1; display: flex; flex-direction: column; }
+      .boot-top { height: 64px; background: var(--card); border-bottom: 1px solid var(--line); }
+      .boot-page { padding: 24px; max-width: 1280px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+      .b { background: var(--bar) linear-gradient(90deg, transparent, var(--shine), transparent) no-repeat;
+        background-size: 200% 100%; border-radius: 8px; animation: boot-shine 1.4s linear infinite; }
+      .boot-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 24px 0; }
+      .boot-login { margin: auto; width: min(400px, 90vw); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; box-sizing: border-box; }
+      @keyframes boot-shine { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+      @media (max-width: 1023px) { .boot-side { display: none; } .boot-cards { grid-template-columns: repeat(2, 1fr); } }
+      @media (prefers-reduced-motion: reduce) { .b { animation: none; } }
+    </style>
+    <!-- Theme, direction and the boot skeleton (a file, not inline: the site's CSP blocks inline scripts). -->
+    <script src="%BASE_URL%boot.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" aria-busy="true" aria-label="Loading"></div></div>
+    <!-- Second run: #root exists now, so the skeleton is drawn before the app's code arrives. -->
+    <script src="%BASE_URL%boot.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

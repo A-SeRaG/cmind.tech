@@ -31,7 +31,9 @@
     "error": "Error",
     "warning": "Warning",
     "info": "Information",
-    "actions": "Actions"
+    "actions": "Actions",
+    "holdHint": "Press and hold to confirm",
+    "keepHolding": "Keep holding…"
   },
   "auth": {
     "welcome": "Welcome Back",

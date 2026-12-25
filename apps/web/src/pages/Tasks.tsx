@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/ui/hold-button';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -15,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Plus, Edit, Trash2, ChevronDown, ChevronUp, CheckCircle2, Circle, ListTodo } from 'lucide-react';
@@ -131,7 +132,7 @@ function TeacherTasks() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 text-white hover:bg-red-700" onClick={() => { if (deleting) removeTask(deleting.id); setDeleting(null); }}>{t('accounts.remove')}</AlertDialogAction>
+            <HoldButton onConfirm={() => { if (deleting) removeTask(deleting.id); setDeleting(null); }}>{t('accounts.remove')}</HoldButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/ui/hold-button';
 import { OUTBOX_KEY, REPLACE_KEY, useCloudStore } from '@/lib/cloud/ledgerSync';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { DatabaseBackup, Download, FileUp, Lock, ShieldCheck, TriangleAlert } from 'lucide-react';
@@ -198,7 +199,7 @@ export function Backup() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction className="bg-red-600 text-white hover:bg-red-700" onClick={() => void restore()}>{t('backup.restoreNow')}</AlertDialogAction>
+            <HoldButton onConfirm={() => void restore()}>{t('backup.restoreNow')}</HoldButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

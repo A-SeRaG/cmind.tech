@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/ui/hold-button';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -30,7 +31,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -52,9 +53,7 @@ function useConfirm() {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-          <AlertDialogAction className="bg-red-600 text-white hover:bg-red-700" onClick={() => { state?.run(); setState(null); }}>
-            {t('accounts.remove')}
-          </AlertDialogAction>
+          <HoldButton onConfirm={() => { state?.run(); setState(null); }}>{t('accounts.remove')}</HoldButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

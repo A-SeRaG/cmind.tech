@@ -1,3 +1,4 @@
+import { HoldButton } from '@/components/ui/hold-button';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -15,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -193,12 +194,7 @@ export function Users() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-600 text-white hover:bg-red-700"
-              onClick={() => { if (deleting) { removeAccount(deleting.id); toast.success(t('accounts.removed', { name: deleting.name })); } setDeleting(null); }}
-            >
-              {t('accounts.remove')}
-            </AlertDialogAction>
+            <HoldButton onConfirm={() => { if (deleting) { removeAccount(deleting.id); toast.success(t('accounts.removed', { name: deleting.name })); } setDeleting(null); }}>{t('accounts.remove')}</HoldButton>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
