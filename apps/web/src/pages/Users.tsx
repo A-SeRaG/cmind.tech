@@ -1,5 +1,5 @@
 import { HoldButton } from '@/components/ui/hold-button';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useDataStore } from '@/store/dataStore';
@@ -8,6 +8,9 @@ import { useAuthStore } from '@/store/authStore';
 import { useSchoolStore } from '@/store/schoolStore';
 import { CMIND_HQ } from '@/lib/permissions';
 import { AccountForm } from '@/components/accounts/AccountForm';
+import { IssueLoginsDialog } from '@/components/accounts/IssueLogins';
+import { listLogins } from '@/lib/cloud/accountsApi';
+import { useCloudStore } from '@/lib/cloud/ledgerSync';
 import { IssuedLoginDialog, type Issued } from '@/components/accounts/IssuedLogin';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,7 +25,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Plus, Search, Mail, User, Trash2, Edit, Shield, GraduationCap, Users as UsersIcon, Building2 } from 'lucide-react';
+import { Plus, Search, Mail, KeyRound, User, Trash2, Edit, Shield, GraduationCap, Users as UsersIcon, Building2 } from 'lucide-react';
 import type { UserRole } from '@/types';
 
 
@@ -42,6 +45,17 @@ export function Users() {
   const [deleting, setDeleting] = useState<Account | null>(null);
   const [issued, setIssued] = useState<Issued[] | null>(null);
   const [filterSchool, setFilterSchool] = useState('all');
+  const [issuing, setIssuing] = useState(false);
+  // Which accounts already have a database login (admins connected to the database only).
+  const cloudReady = useCloudStore(c => c.phase === 'ready' && !!c.admin);
+  const [withLogin, setWithLogin] = useState<Set<string> | null>(null);
+  const [loginsVersion, setLoginsVersion] = useState(0);
+  useEffect(() => {
+    if (!cloudReady) return;
+    let live = true;
+    listLogins().then(s => { if (live) setWithLogin(s); }).catch(() => {});
+    return () => { live = false; };
+  }, [cloudReady, loginsVersion, accounts.length]);
   const schools = useSchoolStore(s => s.schools);
   const schoolName = (id: string) => id === CMIND_HQ ? 'CMind' : schools.find(x => x.id === id)?.name ?? '-';
 
@@ -67,11 +81,20 @@ export function Users() {
           <h1 className="text-3xl font-bold">{t('accounts.title')}</h1>
           <p className="text-muted-foreground mt-1">{t('accounts.subtitle')}</p>
         </div>
-        <Button onClick={() => setEditing('new')}>
-          <Plus className="w-4 h-4 me-2" />
-          {t('accounts.add')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {cloudReady && (
+            <Button variant="outline" onClick={() => setIssuing(true)}>
+              <KeyRound className="w-4 h-4 me-2" />
+              {t('logins.title')}
+            </Button>
+          )}
+          <Button onClick={() => setEditing('new')}>
+            <Plus className="w-4 h-4 me-2" />
+            {t('accounts.add')}
+          </Button>
+        </div>
       </div>
+      <IssueLoginsDialog open={issuing} onClose={() => { setIssuing(false); setLoginsVersion(v => v + 1); }} accounts={accounts} withLogin={withLogin} />
 
       <div className="flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
@@ -144,7 +167,14 @@ export function Users() {
                   <TableCell>
                     <div className="flex items-center gap-2"><Mail className="w-4 h-4 text-muted-foreground" /><span dir="ltr">{u.email}</span></div>
                   </TableCell>
-                  <TableCell>{roleBadge(u.role)}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {roleBadge(u.role)}
+                      {withLogin && u.role !== 'admin' && !withLogin.has(u.id) && (
+                        <Badge variant="outline" className="border-amber-500/60 text-amber-700 dark:text-amber-300">{t('logins.noLogin')}</Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>{schoolName(u.schoolId)}</TableCell>
                   <TableCell>{u.groupId ? groups.find(g => g.id === u.groupId)?.name ?? '-' : '-'}</TableCell>
                   <TableCell className="text-end">

@@ -40,6 +40,10 @@ interface CloudState {
   lastSync?: string;
   problem?: 'network' | 'server';
   refused: Refused[];
+  /** Who is signed in to the database: their LMS account row, admin, and access to the books. */
+  account?: Record<string, unknown> | null;
+  admin?: boolean;
+  books?: boolean;
 }
 
 export const OUTBOX_KEY = 'cmind-ledger-outbox';
@@ -80,6 +84,9 @@ export const useCloudStore = create<CloudState>(() => ({
   refused: readJson<Refused[]>(REFUSED_KEY, []),
 }));
 const patch = (p: Partial<CloudState>) => useCloudStore.setState(p);
+const isAdmin = () => !!useCloudStore.getState().admin;
+/** Admins with the books sync everything; everyone else only the LMS rows they may see. */
+const syncTables = (): Table[] => (useCloudStore.getState().books ? ALL_TABLES : ['lms_records']);
 
 // ── Outbox ──────────────────────────────────────────────────────────────────
 let localVersion = 0;
@@ -125,7 +132,7 @@ for (const st of STORES) {
   const go = () => st.subscribe((next, prev) => {
     if (applyingRemote) return;
     const name = nameOf(st);
-    const { upserts, deletes } = diffSlice(name, sliceOf(st, prev), sliceOf(st, next));
+    const { upserts, deletes } = diffSlice(name, sliceOf(st, prev), sliceOf(st, next), { itemsOnly: !isAdmin() });
     for (const r of upserts) enqueue('lms_records', String(r.id), r);
     for (const id of deletes) enqueue('lms_records', id, null);
   });
@@ -135,7 +142,7 @@ for (const st of STORES) {
 // ── Client ──────────────────────────────────────────────────────────────────
 let client: SupabaseClient | null = null;
 let projectUrl = '';
-async function getClient(): Promise<SupabaseClient | null> {
+export async function getClient(): Promise<SupabaseClient | null> {
   if (client) return client;
   const cfg = await loadCloudConfig();
   if (!cfg) return null;
@@ -179,8 +186,17 @@ export async function initCloud() {
 }
 
 async function checkAccess(): Promise<'ok' | 'no-access' | 'not-setup' | 'network'> {
+  const who = await client!.rpc('lms_whoami');
+  if (!who.error) {
+    const w = who.data as { account: Record<string, unknown> | null; admin: boolean; books: boolean };
+    const account = w.account && w.account.role ? w.account : null;
+    patch({ account, admin: !!w.admin, books: !!w.books });
+    return account || w.admin ? 'ok' : 'no-access';
+  }
+  if (isNetwork(who.error)) return 'network';
+  // A database without the accounts update yet: books access only, as before.
   const { data, error } = await client!.rpc('ledger_access');
-  if (!error) return data === true ? 'ok' : 'no-access';
+  if (!error) { patch({ account: null, admin: data === true, books: data === true }); return data === true ? 'ok' : 'no-access'; }
   if (isNetwork(error)) return 'network';
   if (error.code === 'PGRST202' || error.code === '42883' || error.code === 'PGRST205') return 'not-setup';
   return 'no-access';
@@ -188,7 +204,11 @@ async function checkAccess(): Promise<'ok' | 'no-access' | 'not-setup' | 'networ
 
 async function begin(offline = false) {
   patch({ phase: 'ready', problem: offline ? 'network' : undefined });
-  if (localStorage.getItem(REPLACE_KEY)) {
+  if (!isAdmin()) {
+    // Teachers and students: this browser's copy is never uploaded, the database's view replaces it.
+    for (const [key, op] of outbox) if (op.table !== 'lms_records') outbox.delete(key);
+    saveOutbox();
+  } else if (localStorage.getItem(REPLACE_KEY)) {
     await replaceDatabase();
   } else if (localStorage.getItem(SYNCED_KEY) !== projectUrl) {
     // First time on this database: upload only what the database doesn't have yet,
@@ -203,7 +223,7 @@ async function begin(offline = false) {
 function startLive() {
   if (!client || channel) return;
   channel = client.channel('cmind-ledger');
-  for (const table of ALL_TABLES) {
+  for (const table of syncTables()) {
     channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => schedulePull(800));
   }
   channel.subscribe();
@@ -251,13 +271,32 @@ export async function disconnect() {
  */
 export async function onLogout() {
   const { phase } = useCloudStore.getState();
-  if (phase === 'ready' && outbox.size === 0) {
-    applyingRemote = true;
-    try {
-      useLedgerStore.setState({ settings: DEFAULT_SETTINGS, txns: [], contracts: [], visits: [], payouts: [], transfers: [] });
-    } finally { applyingRemote = false; }
-  }
+  if (phase === 'ready' && outbox.size === 0) clearLocal();
   if (client && phase !== 'off') await disconnect();
+  patch({ account: null, admin: false, books: false });
+}
+
+/** Remove everything the last person saw from this browser (it all lives in the database). */
+function clearLocal() {
+  applyingRemote = true;
+  try {
+    useLedgerStore.setState({ settings: DEFAULT_SETTINGS, txns: [], contracts: [], visits: [], payouts: [], transfers: [] });
+    for (const st of STORES as unknown as { setState: (s: unknown, replace?: boolean) => void; getInitialState: () => unknown }[]) {
+      st.setState(st.getInitialState(), true);
+    }
+  } finally { applyingRemote = false; }
+}
+
+/**
+ * LMS login for everyone: sign in to the database, then load what this person may see.
+ * Returns their LMS account (role, school, class…) when it worked.
+ */
+export async function signInLMS(email: string, password: string): Promise<{ result: ConnectResult; account?: Record<string, unknown> | null; admin?: boolean }> {
+  const prev = useCloudStore.getState().account?.id;
+  const r = await connect(email, password);
+  const s = useCloudStore.getState();
+  if (r.result === 'ok' && prev && prev !== s.account?.id) clearLocal();   // someone else used this browser
+  return { result: r.result, account: s.account, admin: s.admin };
 }
 
 // ── Sending ─────────────────────────────────────────────────────────────────
@@ -311,6 +350,15 @@ export function clearRefused() {
 async function onError(error: DbError, ops: Op[], retryOne: (op: Op) => Promise<DbError | null>): Promise<boolean> {
   if (isNetwork(error)) { patch({ problem: 'network' }); scheduleRetry(); return false; }
   if (isAuthLost(error)) { stopLive(); patch({ phase: 'signed-out' }); return false; }
+  if (isDenied(error) && !isAdmin()) {
+    // Teachers and students may change only some rows: drop the ones the database refuses, keep the rest.
+    for (const op of ops) {
+      const e = ops.length === 1 ? error : await retryOne(op);
+      if (!e || isDenied(e)) { if (e) console.warn('[cmind] not allowed, not saved:', op.table, op.id); markDone([op]); }
+      else return onError(e, [op], retryOne);
+    }
+    return true;
+  }
   if (isDenied(error)) { stopLive(); patch({ phase: 'no-access' }); return false; }
   if (isBadData(error)) {
     // One bad row fails the whole batch: send them one by one and set aside only the bad ones.
@@ -387,7 +435,7 @@ export async function pull(): Promise<void> {
   patch({ syncing: true });
   let tables: Row[][];
   try {
-    tables = await Promise.all(ALL_TABLES.map(t => fetchAll(t)));
+    tables = await Promise.all(syncTables().map(t => fetchAll(t)));
   } catch (e) {
     const err = e as DbError;
     if (isAuthLost(err)) { stopLive(); patch({ phase: 'signed-out' }); }
@@ -397,21 +445,22 @@ export async function pull(): Promise<void> {
     patch({ syncing: false });
   }
   if (version !== localVersion || outbox.size) { schedulePull(500); return; }   // edited meanwhile: try again after it is sent
-  const [recordRows, settingsRows, ...lists] = tables;
+  const books = syncTables().length > 1;
+  const [recordRows, settingsRows = [], ...lists] = tables;
   const slices = rowsToSlices(recordRows);
   const next: Partial<Record<Collection, unknown[]>> & { settings?: ReturnType<typeof settingsFromRow> } = {};
-  COLLECTIONS.forEach((c, i) => { next[c] = lists[i].map(FROM_ROW[c]); });
-  const settings = settingsFromRow(settingsRows[0], DEFAULT_SETTINGS);
+  if (books) COLLECTIONS.forEach((c, i) => { next[c] = lists[i].map(FROM_ROW[c]); });
+  const settings = books ? settingsFromRow(settingsRows[0], DEFAULT_SETTINGS) : undefined;
   if (settings) next.settings = settings;
   applyingRemote = true;
   try {
-    useLedgerStore.setState(next as never);
+    if (books) useLedgerStore.setState(next as never);
     for (const st of STORES) {
       const remote = slices[nameOf(st)];
       if (remote && Object.keys(remote).length) st.setState(remote);
     }
   } finally { applyingRemote = false; }
-  if (!settings) enqueue('ledger_settings', 'main', settingsToRow(useLedgerStore.getState().settings));
+  if (books && !settings) enqueue('ledger_settings', 'main', settingsToRow(useLedgerStore.getState().settings));
   lastPull = Date.now();
   patch({ problem: undefined, lastSync: new Date().toISOString() });
 }

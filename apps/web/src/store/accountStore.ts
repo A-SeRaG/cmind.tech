@@ -54,6 +54,15 @@ async function makeAccount({ name, email, role, schoolId, groupId, password }: A
   };
 }
 
+/** For database logins: the password lives in Supabase Auth only, never in the app's data. */
+function withoutPassword({ name, email, role, schoolId, groupId }: AccountInput): Account {
+  return {
+    id: uid(), name: name.trim(), email: normalizeEmail(email), role, schoolId,
+    groupId: role === 'student' ? groupId || undefined : undefined,
+    avatar: avatarFor(name), salt: '', passwordHash: '', iterations: 0, createdAt: new Date().toISOString(),
+  };
+}
+
 interface AccountState {
   accounts: Account[];
   verify: (email: string, password: string) => Promise<User | null>;
@@ -78,21 +87,48 @@ export const useAccountStore = create<AccountState>()(
       },
 
       addAccount: async (input) => {
-        const account = await makeAccount(input);
+        const api = await import('@/lib/cloud/accountsApi');
+        const mode = await api.loginMode();
+        if (mode === 'blocked') throw new api.LoginError('connect');
+        const account = mode === 'cloud' ? withoutPassword(input) : await makeAccount(input);
+        if (mode === 'cloud') {
+          const [r] = await api.upsertLogins([{ accountId: account.id, email: account.email, password: input.password }]);
+          if (!r?.ok) throw new api.LoginError(r?.error ?? 'failed');
+        }
         set(s => ({ accounts: [...s.accounts, account] }));
         return toPublicUser(account);
       },
 
       addMany: async (inputs) => {
-        const made: Account[] = [];
-        for (const input of inputs) made.push(await makeAccount(input));
+        const api = await import('@/lib/cloud/accountsApi');
+        const mode = await api.loginMode();
+        if (mode === 'blocked') throw new api.LoginError('connect');
+        let made: Account[] = [];
+        if (mode === 'cloud') {
+          made = inputs.map(withoutPassword);
+          const results = await api.upsertLogins(made.map((a, i) => ({ accountId: a.id, email: a.email, password: inputs[i].password })));
+          const okIds = new Set(results.filter(r => r.ok).map(r => r.accountId));
+          const failed = made.length - okIds.size;
+          made = made.filter(a => okIds.has(a.id));
+          if (failed) console.error(`[cmind] ${failed} logins were not created`, results.filter(r => !r.ok));
+        } else {
+          for (const input of inputs) made.push(await makeAccount(input));
+        }
         set(s => ({ accounts: [...s.accounts, ...made] }));
         return made.map(toPublicUser);
       },
 
       updateAccount: async (id, { password, ...patch }) => {
         let secret: Partial<Account> = {};
-        if (password) {
+        const current = get().accounts.find(a => a.id === id);
+        const emailChanged = patch.email !== undefined && current && normalizeEmail(patch.email) !== current.email;
+        const api = await import('@/lib/cloud/accountsApi');
+        const mode = (password || emailChanged) ? await api.loginMode() : 'local';
+        if (mode === 'blocked') throw new api.LoginError('connect');
+        if (mode === 'cloud' && current) {
+          const [r] = await api.upsertLogins([{ accountId: id, email: normalizeEmail(patch.email ?? current.email), ...(password ? { password } : {}) }]);
+          if (!r?.ok) throw new api.LoginError(r?.error ?? 'failed');
+        } else if (password) {
           const salt = newSalt();
           secret = { salt, passwordHash: await hashPassword(password, salt), iterations: PBKDF2_ITERATIONS };
         }
@@ -114,7 +150,12 @@ export const useAccountStore = create<AccountState>()(
 
       removeAccount: (id) => {
         // The admin account cannot be removed.
-        set(s => ({ accounts: s.accounts.filter(a => a.id !== id || a.role === 'admin') }));
+        if (get().accounts.find(a => a.id === id)?.role === 'admin') return;
+        set(s => ({ accounts: s.accounts.filter(a => a.id !== id) }));
+        // Its database login goes too. If that fails the login can't see anything anyway: its account is gone.
+        void import('@/lib/cloud/accountsApi').then(async api => {
+          if ((await api.loginMode()) === 'cloud') await api.deleteLogin(id);
+        }).catch(e => console.error('[cmind] login not removed', e));
       },
 
       emailTaken: (email, exceptId) => get().accounts.some(a => a.email === normalizeEmail(email) && a.id !== exceptId),

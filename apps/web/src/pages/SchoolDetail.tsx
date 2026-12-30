@@ -690,9 +690,14 @@ function ImportStudents({ schoolId, onDone, onCancel }: { schoolId: string; onDo
             const inputs: (AccountInput & { password: string })[] = good.map(r => ({
               name: r.name, email: r.email, role: 'student', schoolId, groupId: classId, password: generatePassword(),
             }));
-            await addMany(inputs);
-            toast.success(t('school.imported', { count: inputs.length }));
-            onDone(inputs.map(i => ({ name: i.name, email: i.email, role: 'student', password: i.password })));
+            const made = new Set((await addMany(inputs)).map(u => u.email));
+            const ok = inputs.filter(i => made.has(i.email.trim().toLowerCase()));
+            if (ok.length) toast.success(t('school.imported', { count: ok.length }));
+            if (ok.length < inputs.length) toast.error(t('logins.someFailed', { count: inputs.length - ok.length }));
+            onDone(ok.map(i => ({ name: i.name, email: i.email, role: 'student', password: i.password })));
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : '';
+            toast.error(msg === 'connect' ? t('logins.needDb') : `${t('accounts.saveFailed')}${msg ? ` (${msg})` : ''}`);
           } finally { setBusy(false); }
         }}>{busy ? t('common.loading') : t('school.createN', { count: good.length })}</Button>
       </DialogFooter>

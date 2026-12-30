@@ -39,7 +39,11 @@ export function sliceToRows(store: string, slice: Slice): Row[] {
 }
 
 /** Rows that changed between two versions of a store's data (by object identity), and ids that went away. */
-export function diffSlice(store: string, prev: Slice, next: Slice): { upserts: Row[]; deletes: string[] } {
+/**
+ * itemsOnly: for teachers and students, whose copy holds only the rows they may see. Then only real
+ * records are sent (never list markers, whole values or a new position in their partial list).
+ */
+export function diffSlice(store: string, prev: Slice, next: Slice, opts: { itemsOnly?: boolean } = {}): { upserts: Row[]; deletes: string[] } {
   const upserts: Row[] = [];
   const deletes: string[] = [];
   for (const kind of new Set([...Object.keys(prev), ...Object.keys(next)])) {
@@ -47,6 +51,20 @@ export function diffSlice(store: string, prev: Slice, next: Slice): { upserts: R
     if (a === b || typeof b === 'function') continue;
     const sa = a === undefined ? undefined : shapeOf(a);
     const sb = shapeOf(b);
+    if (opts.itemsOnly) {
+      const items = (v: unknown) => (isIdList(v) ? v : []) as { id: string }[];
+      const maps = (v: unknown) => (isPlain(v) ? v : {}) as Record<string, unknown>;
+      if (sa === 'list' || sb === 'list' || ((sa ?? 'list') === 'value' && sb === 'value')) {
+        const before = new Map(items(a).map(x => [x.id, x]));
+        items(b).forEach((x, i) => { if (before.get(x.id) !== x) upserts.push(row(store, kind, x.id, x, i)); before.delete(x.id); });
+        for (const id of before.keys()) deletes.push(rowId(store, kind, id));
+      } else if (sa === 'map' || sb === 'map') {
+        const ma = maps(a), mb = maps(b);
+        for (const [k, x] of Object.entries(mb)) if (ma[k] !== x) upserts.push(row(store, kind, k, x));
+        for (const k of Object.keys(ma)) if (!(k in mb)) deletes.push(rowId(store, kind, k));
+      }
+      continue;
+    }
     if (sa !== sb) {
       // Shape changed (e.g. a list became empty): rewrite this field completely.
       if (a !== undefined) for (const r of sliceToRows(store, { [kind]: a })) deletes.push(String(r.id));

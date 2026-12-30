@@ -151,3 +151,24 @@
   .lift, .lift:hover, .group:hover > .lift { transform: none; transition: none; }
   [data-slot="progress-indicator"] { transition: none; }
 }
+
+/* Login sheet: hidden on screen, the only thing printed while body.printing is set. */
+.print-sheet { display: none; }
+@media print {
+  body.printing > *:not(.print-sheet) { display: none !important; }
+  body.printing .print-sheet { display: block; color: #0b1b24; background: #fff; font-family: system-ui, sans-serif; }
+  .print-page { page-break-after: always; break-after: page; padding: 8mm 4mm; }
+  .print-page:last-child { page-break-after: auto; break-after: auto; }
+  .print-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; border-bottom: 3px solid #0b8a99; padding-bottom: 10px; margin-bottom: 14px; }
+  .print-brand { font-weight: 800; letter-spacing: .12em; color: #0b8a99; font-size: 11pt; margin: 0; }
+  .print-head h1 { font-size: 18pt; margin: 2px 0; }
+  .print-sub { margin: 0; font-size: 9.5pt; color: #4b5d66; }
+  .print-url { text-align: end; font-size: 9.5pt; color: #4b5d66; display: flex; flex-direction: column; }
+  .print-url strong { color: #0b1b24; font-size: 11pt; }
+  .print-sheet table { width: 100%; border-collapse: collapse; font-size: 11pt; }
+  .print-sheet th { text-align: start; font-size: 9pt; text-transform: uppercase; letter-spacing: .06em; color: #4b5d66; border-bottom: 1px solid #b9cbd3; padding: 6px 8px; }
+  .print-sheet td { border-bottom: 1px solid #e2eaee; padding: 9px 8px; }
+  .print-sheet tr { break-inside: avoid; }
+  .print-pw { font-family: ui-monospace, Menlo, monospace; font-size: 12pt; font-weight: 700; letter-spacing: .02em; }
+  .print-note { margin-top: 14px; font-size: 9.5pt; color: #4b5d66; }
+}
