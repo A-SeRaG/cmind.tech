@@ -80,7 +80,8 @@ export function AccountForm({ account, roles, schoolId, defaultRole, defaultClas
       }
     } catch (e) {
       console.error(e);
-      toast.error(t('accounts.saveFailed'));
+      const msg = e instanceof Error ? e.message : '';
+      toast.error(msg === 'connect' ? t('logins.needDb') : `${t('accounts.saveFailed')}${msg ? ` (${msg})` : ''}`);
     } finally {
       setSaving(false);
     }

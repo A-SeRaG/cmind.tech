@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/authStore';
-import { clearRefused, connect, disconnect, fetchHistory, flush, pull, useCloudStore, type HistoryEntry } from '@/lib/cloud/ledgerSync';
+import { clearRefused, connect, fetchHistory, flush, pull, useCloudStore, type HistoryEntry } from '@/lib/cloud/ledgerSync';
 import type { Table } from '@/lib/cloud/ledgerRows';
 import { useLedgerText } from '@/lib/ledgerLabels';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertTriangle, CloudOff, CloudUpload, DatabaseZap, History, Loader2, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CloudOff, CloudUpload, DatabaseZap, History, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 
 const time = (iso: string | undefined, lang: string) => (iso ? new Date(iso).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -153,7 +153,6 @@ export function DatabaseCard() {
           {s.phase === 'ready' ? (
             <>
               <Button size="sm" variant="outline" onClick={syncNow} disabled={busy}><RefreshCw className={`w-4 h-4 me-1.5 ${busy ? 'animate-spin' : ''}`} />{t('cloud.syncNow')}</Button>
-              <Button size="sm" variant="ghost" onClick={() => void disconnect()}><LogOut className="w-4 h-4 me-1.5" />{t('cloud.signOut')}</Button>
             </>
           ) : s.phase !== 'off' && s.phase !== 'loading' && (
             <Button size="sm" onClick={() => setConnecting(true)}>{t('cloud.connect')}</Button>

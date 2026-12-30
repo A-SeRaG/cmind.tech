@@ -22,7 +22,7 @@ import { useAuthStore } from '@/store/authStore';
 import type { UserRole } from '@/types';
 import '@/store/schoolStore'; // starts class/account syncing
 import '@/store/integrity'; // removes pay and tasks of deleted accounts
-import { initCloud } from '@/lib/cloud/ledgerSync';
+import { initCloud, useCloudStore } from '@/lib/cloud/ledgerSync';
 import { MySchedule } from '@/pages/MySchedule';
 import { Tasks } from '@/pages/Tasks';
 
@@ -77,8 +77,12 @@ function AppContent() {
   const { isRTL } = useLanguageStore();
   const role = useAuthStore(s => s.user?.role);
 
-  // The company books live in the database; only admins open them.
-  useEffect(() => { if (role === 'admin') void initCloud(); }, [role]);
+  // Everything lives in the database: connect for whoever is signed in. If the database says
+  // there's no valid login any more (expired, removed, password changed), go back to the login page.
+  const phase = useCloudStore(s => s.phase);
+  const logout = useAuthStore(s => s.logout);
+  useEffect(() => { if (role) void initCloud(); }, [role]);
+  useEffect(() => { if (role && (phase === 'signed-out' || phase === 'no-access')) logout(); }, [role, phase, logout]);
 
   useEffect(() => {
     // Apply RTL direction

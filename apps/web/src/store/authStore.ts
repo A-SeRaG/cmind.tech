@@ -21,11 +21,18 @@ export const useAuthStore = create<AuthState>()(
 
       login: async (email: string, password: string) => {
         set({ isLoading: true });
-        const user = await useAccountStore.getState().verify(email, password);
+        // Everyone signs in to the database; their data is loaded before the dashboard opens.
+        const cloud = await import('@/lib/cloud/ledgerSync');
+        const r = await cloud.signInLMS(email, password).catch(() => ({ result: 'network' as const, account: null }));
+        let user: User | null = null;
+        if (r.result === 'ok' && r.account) {
+          const a = r.account as Partial<User>;
+          user = { id: String(a.id), name: a.name ?? email, email: a.email ?? email.trim().toLowerCase(), role: a.role as User['role'], schoolId: a.schoolId ?? '', avatar: a.avatar, groupId: a.groupId };
+        } else if (r.result === 'off' || r.result === 'network') {
+          // No database configured (development) or unreachable: in-browser accounts only.
+          user = await useAccountStore.getState().verify(email, password);
+        }
         set(user ? { user, isAuthenticated: true, isLoading: false } : { isLoading: false });
-        // Admins also sign in to the company-books database with the same email and password, quietly.
-        // If that fails (different password, no database yet), Finance shows a Connect button.
-        if (user?.role === 'admin') void import('@/lib/cloud/ledgerSync').then(m => m.connect(email, password)).catch(() => {});
         return !!user;
       },
 
