@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronUp, Flag, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Flag, Pencil, Plus, Presentation, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useDataStore } from '@/store/dataStore';
 import { useLanguageStore } from '@/store/languageStore';
 import { useGamificationStore } from '@/store/gamificationStore';
@@ -92,6 +93,11 @@ export function CurriculumAdmin() {
                 <Badge variant="secondary">{t(`gm.type.${l.type}`)}</Badge>
                 <span className="flex-1 truncate">{ar ? l.titleAr : l.title}</span>
                 <span className="text-muted-foreground">{l.durationMin} {t('gm.min')}</span>
+                {l.type === 'interactive' && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={`/admin/lessons/${track.id}/${l.id}`}><Presentation className="w-4 h-4 me-1.5" />{t('lesson.editContent')}</Link>
+                  </Button>
+                )}
                 <Button variant="ghost" size="icon" onClick={() => start({ kind: 'lesson', trackId: track.id, lesson: l }, { ...l, durationMin: String(l.durationMin), body: l.body ?? '', videoUrl: l.videoUrl ?? '', assignmentId: l.assignmentId ?? '' })}><Pencil className="w-4 h-4" /></Button>
                 <Button variant="ghost" size="icon" className="text-red-500" onClick={() => g.deleteLesson(track.id, l.id)}><Trash2 className="w-4 h-4" /></Button>
               </div>
@@ -126,7 +132,7 @@ export function CurriculumAdmin() {
                 <Select value={form.type ?? 'video'} onValueChange={set('type')}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {(['video', 'article', 'assessment'] as const).map(x => <SelectItem key={x} value={x}>{t(`gm.type.${x}`)}</SelectItem>)}
+                    {(['interactive', 'video', 'article', 'assessment'] as const).map(x => <SelectItem key={x} value={x}>{t(`gm.type.${x}`)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>

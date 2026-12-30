@@ -1,4 +1,4 @@
-export type LessonType = 'video' | 'article' | 'assessment';
+export type LessonType = 'video' | 'article' | 'assessment' | 'interactive';
 
 export interface Lesson {
   id: string;
@@ -33,6 +33,7 @@ export type PointReason =
   | 'assessment_full_mark'
   | 'video_opened'
   | 'article_opened'
+  | 'interactive_correct'
   | 'admin_adjustment';
 
 export interface PointEvent {
@@ -50,6 +51,8 @@ export interface PointRules {
   fullMark: number;
   video: number;
   article: number;
+  /** each question answered right in an interactive lesson (once per question) */
+  interactive?: number;
 }
 
 export interface BadgeDef {

@@ -151,3 +151,23 @@ test('teachers and students can do their own work', async () => {
   assert.deepEqual(await ids('omar', 'submissions'), []);
   assert.deepEqual(await ids('mona', 'submissions'), ['sub1']);
 });
+
+test('lessons: drafts are admin-only, published lessons are for signed-in members, only admins write', async () => {
+  await db.query(sql('20261230000015_lesson_content.sql'));
+  await db.query(sql('20261230000015_lesson_content.sql'));
+  const doc = JSON.stringify({ version: 1, slides: [] });
+  const ins = `insert into lesson_content (id, lesson_id, stage, doc) values ($1, 'l1', $2, $3)`;
+  await as('hr', ins, ['l1:draft', 'draft', doc]);
+  await as('hr', ins, ['l1:published', 'published', doc]);
+  assert.equal((await as('hr', 'select id from lesson_content')).length, 2);
+  assert.deepEqual((await as<{ id: string }>('ali', 'select id from lesson_content')).map(r => r.id), ['l1:published']);
+  assert.deepEqual((await as<{ id: string }>('mona', 'select id from lesson_content')).map(r => r.id), ['l1:published']);
+  await denied(as('mona', ins, ['l2:draft', 'draft', doc]));
+  assert.equal((await as('ali', `update lesson_content set doc = '{"slides":[]}' where id = 'l1:published' returning id`)).length, 0);
+  await denied(as(null, 'select * from lesson_content'));
+  await assert.rejects(as('hr', ins, ['l3:draft', 'draft', '{"slides": 1}']));
+  // media: members read, only admins upload
+  await as('hr', `insert into storage.objects (bucket_id, name) values ('lesson-media', 'lessons/l1/a.png')`);
+  assert.equal((await as('ali', `select name from storage.objects`)).length, 1);
+  await denied(as('ali', `insert into storage.objects (bucket_id, name) values ('lesson-media', 'lessons/l1/x.png')`));
+});
