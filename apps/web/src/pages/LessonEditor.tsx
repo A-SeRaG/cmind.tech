@@ -49,11 +49,12 @@ export function LessonEditor() {
   const [images, setImages] = useState<Record<string, string>>({});
   const [skipped, setSkipped] = useState<string[] | null>(null);
   const pptxInput = useRef<HTMLInputElement>(null);
+  const savedOnce = useRef(false);   // a draft exists in the database
 
   useEffect(() => {
     let live = true;
     Promise.all([loadLesson(lessonId, 'draft'), isPublished(lessonId)])
-      .then(([l, pub]) => { if (!live) return; setDoc(l?.doc ?? emptyDoc(meta ? (ar ? meta.titleAr : meta.title) : '')); setPublished(pub); })
+      .then(([l, pub]) => { if (!live) return; savedOnce.current = !!l; setDoc(l?.doc ?? emptyDoc(meta ? (ar ? meta.titleAr : meta.title) : '')); setPublished(pub); })
       .catch(() => { if (live) { toast.error(t('lesson.loadFailed')); setDoc(emptyDoc('')); } });
     return () => { live = false; };
   }, [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -89,13 +90,34 @@ export function LessonEditor() {
     setBusy(publish ? 'publish' : 'save');
     try {
       await saveLesson(lessonId, trackId, doc, publish);
-      setDirty(false);
+      setDirty(false); savedOnce.current = true;
       if (publish) setPublished(true);
       toast.success(t(publish ? 'lesson.publishedNow' : 'lesson.saved'));
     } catch (e) {
       toast.error(`${t('lesson.saveFailed')} ${e instanceof Error ? e.message : ''}`);
     } finally { setBusy(''); }
   }, [doc, lessonId, trackId, t]);
+
+  // Preview shows what's on screen: save the draft first, then open it. The tab is opened straight
+  // away (browsers block tabs opened after a wait) and pointed at the lesson once the save is done.
+  const preview = useCallback(async () => {
+    if (!doc) return;
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
+    const url = `${import.meta.env.BASE_URL}lessons/${trackId}/${lessonId}?preview=draft`;
+    if (dirty || !savedOnce.current) {
+      setBusy('save');
+      try {
+        await saveLesson(lessonId, trackId, doc, false);
+        setDirty(false); savedOnce.current = true;
+      } catch (e) {
+        tab?.close();
+        toast.error(`${t('lesson.saveFailed')} ${e instanceof Error ? e.message : ''}`);
+        return;
+      } finally { setBusy(''); }
+    }
+    if (tab) tab.location.href = url; else window.location.assign(url);
+  }, [doc, dirty, lessonId, trackId, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); void save(false); } };
@@ -174,7 +196,7 @@ export function LessonEditor() {
             <Button variant="outline" size="sm" onClick={() => pptxInput.current?.click()} disabled={!!busy}>
               {busy === 'import' ? <Loader2 className="w-4 h-4 me-1.5 animate-spin" /> : <FileUp className="w-4 h-4 me-1.5" />}{t('lesson.importPptx')}
             </Button>
-            <Button variant="outline" size="sm" asChild><a href={`${import.meta.env.BASE_URL}lessons/${trackId}/${lessonId}?preview=draft`} target="_blank" rel="noreferrer"><Eye className="w-4 h-4 me-1.5" />{t('lesson.preview')}</a></Button>
+            <Button variant="outline" size="sm" onClick={() => void preview()} disabled={!!busy}><Eye className="w-4 h-4 me-1.5" />{t('lesson.preview')}</Button>
             <Button variant="outline" size="sm" onClick={() => void save(false)} disabled={!!busy}>
               {busy === 'save' ? <Loader2 className="w-4 h-4 me-1.5 animate-spin" /> : <Save className="w-4 h-4 me-1.5" />}{t('lesson.saveDraft')}
             </Button>
