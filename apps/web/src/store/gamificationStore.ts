@@ -18,6 +18,8 @@ interface GamificationState {
   openLesson: (studentId: string, lesson: Lesson) => number;
   awardFullMark: (submission: Submission, assignment?: Assignment) => number;
   adjustPoints: (studentId: string, points: number, note: string, adminId: string) => void;
+  /** points for a question answered right in an interactive lesson, once per student per question */
+  awardInteractive: (studentId: string, lessonId: string, blockId: string) => number;
   removeEvent: (eventId: string) => void;
   setRules: (rules: PointRules) => void;
   // curriculum
@@ -41,10 +43,20 @@ export const useGamificationStore = create<GamificationState>()(
       events: seedEvents,
       rules: DEFAULT_RULES,
 
+      awardInteractive: (studentId, lessonId, blockId) => {
+        const { events, rules } = get();
+        const refId = `${lessonId}:${blockId}`;
+        if (events.some(e => e.studentId === studentId && e.reason === 'interactive_correct' && e.refId === refId)) return 0;
+        const points = rules.interactive ?? 2;
+        if (points <= 0) return 0;
+        set({ events: [...events, { id: uid(), studentId, reason: 'interactive_correct', refId, points, createdAt: new Date().toISOString() }] });
+        return points;
+      },
+
       // +5 per video/article, once per student per lesson
       openLesson: (studentId, lesson) => {
         if (lesson.type === 'assessment') return 0;
-        const reason = lesson.type === 'video' ? 'video_opened' : 'article_opened';
+        const reason = lesson.type === 'video' ? 'video_opened' : 'article_opened';   // interactive counts as reading
         const { events, rules } = get();
         if (events.some(e => e.studentId === studentId && e.refId === lesson.id && e.reason === reason)) return 0;
         const points = lesson.type === 'video' ? rules.video : rules.article;

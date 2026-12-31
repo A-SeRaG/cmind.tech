@@ -13,9 +13,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ArrowLeft, CheckCircle2, ClipboardCheck, FileText, Flag, Lock, Play } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ClipboardCheck, FileText, Flag, Lock, Play, Presentation } from 'lucide-react';
 
-const icons = { video: Play, article: FileText, assessment: ClipboardCheck };
+const icons = { video: Play, article: FileText, assessment: ClipboardCheck, interactive: Presentation };
 
 export function TrackDetail() {
   const { t } = useTranslation();
@@ -33,10 +33,11 @@ export function TrackDetail() {
   const isStudent = user?.role === 'student';
   const ar = language === 'ar';
   const p = isStudent && user ? trackProgress(track, user.id, events, submissions) : null;
-  const rewardFor = (l: Lesson) => (l.type === 'video' ? rules.video : l.type === 'article' ? rules.article : rules.fullMark);
+  const rewardFor = (l: Lesson) => (l.type === 'video' ? rules.video : l.type === 'article' || l.type === 'interactive' ? rules.article : rules.fullMark);
 
   const handleOpen = (lesson: Lesson) => {
     if (lesson.type === 'assessment') return navigate('/assignments');
+    if (lesson.type === 'interactive') return navigate(`/lessons/${track.id}/${lesson.id}`);
     setOpen(lesson);
     if (isStudent && user) {
       const earned = openLesson(user.id, lesson);

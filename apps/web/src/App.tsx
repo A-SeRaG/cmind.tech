@@ -38,6 +38,8 @@ const CurriculumAdmin = lazy(() => import('@/pages/CurriculumAdmin').then(m => (
 const EmailBuilder = lazy(() => import('@/pages/EmailBuilder').then(m => ({ default: m.EmailBuilder })));
 const Finance = lazy(() => import('@/pages/Finance').then(m => ({ default: m.Finance })));
 const Backup = lazy(() => import('@/pages/Backup').then(m => ({ default: m.Backup })));
+const LessonPlayer = lazy(() => import('@/pages/LessonPlayer').then(m => ({ default: m.LessonPlayer })));
+const LessonEditor = lazy(() => import('@/pages/LessonEditor').then(m => ({ default: m.LessonEditor })));
 const Schools = lazy(() => import('@/pages/Schools').then(m => ({ default: m.Schools })));
 const SchoolDetail = lazy(() => import('@/pages/SchoolDetail').then(m => ({ default: m.SchoolDetail })));
 
@@ -114,6 +116,8 @@ function AppContent() {
         <Route path="settings" element={<Settings />} />
         <Route path="tracks" element={<Tracks />} />
         <Route path="tracks/:trackId" element={<TrackDetail />} />
+        <Route path="lessons/:trackId/:lessonId" element={<LessonPlayer />} />
+        <Route path="admin/lessons/:trackId/:lessonId" element={<RoleRoute allowedRoles={['admin']}><LessonEditor /></RoleRoute>} />
         <Route path="achievements" element={<Achievements />} />
         <Route path="admin/points" element={<RoleRoute allowedRoles={['admin']}><PointsAdmin /></RoleRoute>} />
         <Route path="admin/curriculum" element={<RoleRoute allowedRoles={['admin']}><CurriculumAdmin /></RoleRoute>} />

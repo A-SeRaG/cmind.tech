@@ -1,7 +1,7 @@
 import type { BadgeDef, PointEvent, PointRules, Track, Lesson } from '@/types/gamification';
 import type { Submission } from '@/types';
 
-export const DEFAULT_RULES: PointRules = { fullMark: 10, video: 5, article: 5 };
+export const DEFAULT_RULES: PointRules = { fullMark: 10, video: 5, article: 5, interactive: 2 };
 
 export const BADGES: BadgeDef[] = [
   { id: 'first_steps', icon: '👣', name: 'First Steps', nameAr: 'الخطوات الأولى', description: 'Open your first video or article', descriptionAr: 'افتح أول فيديو أو مقال' },
